@@ -31,7 +31,8 @@ class SessionDB(SQLModel, table=True):
     questions: List[str] = Field(sa_column=Column(JSON, nullable=False))
     ideal_answers: List[str] = Field(sa_column=Column(JSON, nullable=False))
     
-    status: str = Field(default="active", nullable=False)  # active, completed, abandoned
+    status: str = Field(default="active", nullable=False)  # active, evaluating, completed, abandoned
+    evaluation_started_at: Optional[datetime] = Field(default=None)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     completed_at: Optional[datetime] = Field(default=None)
     
@@ -66,3 +67,13 @@ class EvaluationDB(SQLModel, table=True):
     
     # Relationships
     session: SessionDB = Relationship(back_populates="evaluation")
+
+
+class UsageCounterDB(SQLModel, table=True):
+    __tablename__ = "usage_counters"
+
+    subject_key: str = Field(max_length=80, primary_key=True)
+    action: str = Field(max_length=40, primary_key=True)
+    window_start: datetime = Field(nullable=False)
+    used_units: int = Field(nullable=False)
+    updated_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)

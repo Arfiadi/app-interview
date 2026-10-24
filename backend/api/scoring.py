@@ -3,7 +3,8 @@ from pydantic import BaseModel, Field, ConfigDict
 import asyncio
 import uuid
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
+from sqlalchemy import and_, or_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -13,6 +14,8 @@ from backend.services.llm_feedback import EvaluationUnavailable, evaluate_answer
 from backend.core.database import get_session
 from backend.core.deps import get_current_user
 from backend.models.db_models import UserDB, SessionDB, AnswerDB, EvaluationDB
+from backend.core.config import settings
+from backend.services.usage_limiter import consume_usage
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -85,11 +88,7 @@ async def evaluate_session(
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid session_id format")
 
-    # PostgreSQL holds this row lock through evaluation, so concurrent retries
-    # observe the completed result instead of spending again on the provider.
-    db_result = await db.execute(
-        select(SessionDB).where(SessionDB.id == session_uuid).with_for_update()
-    )
+    db_result = await db.execute(select(SessionDB).where(SessionDB.id == session_uuid))
     db_session = db_result.scalars().first()
     if not db_session:
         raise HTTPException(status_code=404, detail="Session not found")
@@ -111,7 +110,19 @@ async def evaluate_session(
                 "industry": db_session.industry,
             },
         }
-    if db_session.status != "active":
+    now = datetime.utcnow()
+    stale_before = now - timedelta(minutes=settings.EVALUATION_CLAIM_TTL_MINUTES)
+    stale_claim = (
+        db_session.status == "evaluating"
+        and (db_session.evaluation_started_at is None or db_session.evaluation_started_at < stale_before)
+    )
+    if db_session.status == "evaluating" and not stale_claim:
+        raise HTTPException(
+            status_code=409,
+            detail="Evaluasi sedang berjalan. Coba lagi sebentar.",
+            headers={"Retry-After": "30"},
+        )
+    if db_session.status != "active" and not stale_claim:
         raise HTTPException(status_code=409, detail="Session cannot be evaluated in its current state")
 
     answers_result = await db.execute(
@@ -124,6 +135,69 @@ async def evaluate_session(
             status_code=409,
             detail={"message": "Semua pertanyaan harus dijawab sebelum evaluasi.", "missing_questions": missing},
         )
+
+    claim_started_at = now
+    claim_result = await db.execute(
+        update(SessionDB)
+        .where(
+            SessionDB.id == session_uuid,
+            SessionDB.user_id == current_user.id,
+            or_(
+                SessionDB.status == "active",
+                and_(
+                    SessionDB.status == "evaluating",
+                    or_(
+                        SessionDB.evaluation_started_at.is_(None),
+                        SessionDB.evaluation_started_at < stale_before,
+                    ),
+                ),
+            ),
+        )
+        .values(status="evaluating", evaluation_started_at=claim_started_at)
+    )
+    await db.commit()
+    if claim_result.rowcount != 1:
+        raise HTTPException(
+            status_code=409,
+            detail="Evaluasi sedang berjalan atau sesi sudah berubah. Coba lagi.",
+            headers={"Retry-After": "30"},
+        )
+    db_session.status = "evaluating"
+    db_session.evaluation_started_at = claim_started_at
+
+    user_allowed = await consume_usage(
+        db,
+        subject_key=f"user:{current_user.id}",
+        action="evaluation_questions",
+        limit=settings.DAILY_EVALUATION_QUESTIONS_PER_USER,
+        units=len(db_session.questions),
+        window="day",
+        commit=False,
+    )
+    global_allowed = user_allowed and await consume_usage(
+        db,
+        subject_key="global",
+        action="evaluation_questions",
+        limit=settings.GLOBAL_DAILY_EVALUATION_QUESTIONS,
+        units=len(db_session.questions),
+        window="day",
+        commit=False,
+    )
+    if not user_allowed or not global_allowed:
+        await db.rollback()
+        db_session.status = "active"
+        db_session.evaluation_started_at = None
+        await db.commit()
+        raise HTTPException(
+            status_code=429,
+            detail=(
+                "Batas evaluasi akun hari ini tercapai. Coba lagi besok."
+                if not user_allowed
+                else "Batas penggunaan evaluasi layanan hari ini tercapai. Coba lagi besok."
+            ),
+            headers={"Retry-After": "86400"},
+        )
+    await db.commit()
 
     semaphore = asyncio.Semaphore(3)
 
@@ -153,15 +227,29 @@ async def evaluate_session(
         }
 
     try:
-        results = await asyncio.gather(
-            *(evaluate_one(index, question) for index, question in enumerate(db_session.questions))
+        outcomes = await asyncio.gather(
+            *(evaluate_one(index, question) for index, question in enumerate(db_session.questions)),
+            return_exceptions=True,
         )
+        failure = next((item for item in outcomes if isinstance(item, BaseException)), None)
+        if failure:
+            raise failure
+        results = outcomes
     except EvaluationUnavailable as exc:
+        db_session.status = "active"
+        db_session.evaluation_started_at = None
+        await db.commit()
         logger.warning("Evaluation provider failed for session %s: %s", session_uuid, exc)
         raise HTTPException(
             status_code=502,
             detail="Evaluasi AI belum tersedia. Jawaban Anda tersimpan; silakan coba lagi.",
         )
+    except Exception:
+        db_session.status = "active"
+        db_session.evaluation_started_at = None
+        await db.commit()
+        logger.exception("Evaluation failed for session %s", session_uuid)
+        raise HTTPException(status_code=500, detail="Evaluasi gagal. Jawaban Anda tetap tersimpan.")
 
     overall = round(sum(item["score"] for item in results) / len(results), 1) if results else 0.0
     db_eval = EvaluationDB(
@@ -172,6 +260,7 @@ async def evaluate_session(
     )
     db.add(db_eval)
     db_session.status = "completed"
+    db_session.evaluation_started_at = None
     db_session.completed_at = datetime.utcnow()
     await db.commit()
 

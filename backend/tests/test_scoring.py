@@ -1,6 +1,11 @@
 import pytest
+from datetime import datetime, timedelta
+import uuid
 from unittest.mock import patch
 from httpx import AsyncClient
+from sqlmodel import select
+
+from backend.models.db_models import SessionDB
 
 
 @pytest.mark.asyncio
@@ -91,3 +96,50 @@ async def test_evaluation_requires_every_answer(mock_questions, client: AsyncCli
 
     assert response.status_code == 409
     assert response.json()["detail"]["missing_questions"] == [1, 2]
+
+
+@pytest.mark.asyncio
+@patch("backend.api.interview.generate_questions")
+@patch("backend.api.scoring.evaluate_answer")
+async def test_expired_evaluation_claim_can_be_retried(
+    mock_evaluate, mock_questions, client: AsyncClient, db_session
+):
+    await client.post(
+        "/auth/register",
+        json={"username": "leaseuser", "email": "leaseuser@example.com", "password": "testpassword"},
+    )
+    login = await client.post("/auth/token", data={"username": "leaseuser", "password": "testpassword"})
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    mock_questions.return_value = ["Pertanyaan evaluasi?"]
+    mock_evaluate.return_value = {
+        "score": 75,
+        "scores": {"relevance": 3, "ownership": 3, "evidence": 2, "reasoning": 3},
+        "evidence": ["Saya mengambil tindakan."],
+        "strengths": ["Menjelaskan kontribusi."],
+        "improvements": ["Sertakan hasil."],
+        "rewritten_answer": "Contoh jawaban yang lebih jelas.",
+    }
+
+    generated = await client.post(
+        "/interview/generate",
+        json={"job_role": "Engineer", "experience_level": "Senior", "industry": "Tech", "num_questions": 1},
+        headers=headers,
+    )
+    session_id = generated.json()["session_id"]
+    await client.post(
+        "/scoring/submit",
+        json={"session_id": session_id, "question_index": 0, "answer": "Saya mengambil tindakan."},
+        headers=headers,
+    )
+    result = await db_session.execute(select(SessionDB).where(SessionDB.id == uuid.UUID(session_id)))
+    session = result.scalars().first()
+    session.status = "evaluating"
+    session.evaluation_started_at = datetime.utcnow() - timedelta(minutes=31)
+    await db_session.commit()
+
+    evaluated = await client.post("/scoring/evaluate", json={"session_id": session_id}, headers=headers)
+
+    assert evaluated.status_code == 200
+    assert mock_evaluate.await_count == 1
+    assert session.status == "completed"
+    assert session.evaluation_started_at is None

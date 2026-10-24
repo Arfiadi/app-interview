@@ -11,6 +11,17 @@ class Settings:
     SECRET_KEY: str = os.getenv("SECRET_KEY", "")
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours
+
+    # Abuse and cost guardrails; units are requests or evaluated questions.
+    LOGIN_ATTEMPTS_PER_IP_PER_MINUTE: int = int(os.getenv("LOGIN_ATTEMPTS_PER_IP_PER_MINUTE", "100"))
+    LOGIN_ATTEMPTS_PER_IDENTITY_IP_PER_15_MINUTES: int = int(
+        os.getenv("LOGIN_ATTEMPTS_PER_IDENTITY_IP_PER_15_MINUTES", "5")
+    )
+    DAILY_INTERVIEW_SESSIONS_PER_USER: int = int(os.getenv("DAILY_INTERVIEW_SESSIONS_PER_USER", "5"))
+    DAILY_EVALUATION_QUESTIONS_PER_USER: int = int(os.getenv("DAILY_EVALUATION_QUESTIONS_PER_USER", "50"))
+    GLOBAL_DAILY_INTERVIEW_SESSIONS: int = int(os.getenv("GLOBAL_DAILY_INTERVIEW_SESSIONS", "100"))
+    GLOBAL_DAILY_EVALUATION_QUESTIONS: int = int(os.getenv("GLOBAL_DAILY_EVALUATION_QUESTIONS", "500"))
+    EVALUATION_CLAIM_TTL_MINUTES: int = int(os.getenv("EVALUATION_CLAIM_TTL_MINUTES", "30"))
     
     # API Keys
     OPENROUTER_API_KEY: str = os.getenv("OPENROUTER_API_KEY")
@@ -33,3 +44,14 @@ settings = Settings()
 
 if not settings.SECRET_KEY:
     raise RuntimeError("SECRET_KEY must be configured before starting the backend")
+
+if min(
+    settings.LOGIN_ATTEMPTS_PER_IP_PER_MINUTE,
+    settings.LOGIN_ATTEMPTS_PER_IDENTITY_IP_PER_15_MINUTES,
+    settings.DAILY_INTERVIEW_SESSIONS_PER_USER,
+    settings.DAILY_EVALUATION_QUESTIONS_PER_USER,
+    settings.GLOBAL_DAILY_INTERVIEW_SESSIONS,
+    settings.GLOBAL_DAILY_EVALUATION_QUESTIONS,
+    settings.EVALUATION_CLAIM_TTL_MINUTES,
+) < 1:
+    raise RuntimeError("Usage limits must be positive integers")

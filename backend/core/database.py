@@ -1,3 +1,4 @@
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
 from sqlmodel import select
@@ -5,7 +6,7 @@ from backend.core.config import settings
 import json
 import os
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
 # Setup async engine
 engine = create_async_engine(
@@ -23,6 +24,16 @@ async_session = sessionmaker(
 
 async def init_db():
     """Import legacy JSON data after the deployment schema migration has run."""
+    from backend.models.db_models import UsageCounterDB
+
+    async with async_session() as session:
+        await session.execute(
+            delete(UsageCounterDB).where(
+                UsageCounterDB.window_start < datetime.utcnow() - timedelta(days=8)
+            )
+        )
+        await session.commit()
+
     async with async_session() as session:
         try:
             await migrate_json_data(session)

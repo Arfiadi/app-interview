@@ -65,14 +65,22 @@ Experience the application in production:
 
 Before running the application, create a `.env` file in the repository root:
 
-| Variable | Description | Required |
+| Variable | Description | Required / default |
 |---|---|:---:|
 | `OPENROUTER_API_KEY` | Your OpenRouter API key | ✅ |
 | `LLM_MODEL` | OpenRouter model ID (e.g. `openai/gpt-4o-mini`) | ✅ |
 | `SECRET_KEY` | JWT signing secret | ✅ |
 | `DATABASE_URL` | PostgreSQL connection string (auto-set in Docker) | Auto |
+| `LOGIN_ATTEMPTS_PER_IP_PER_MINUTE` | Maximum login attempts per client IP (set high enough for trusted proxy traffic) | 100 |
+| `LOGIN_ATTEMPTS_PER_IDENTITY_IP_PER_15_MINUTES` | Maximum attempts per client IP and normalized username | 5 |
+| `DAILY_INTERVIEW_SESSIONS_PER_USER` | Maximum interview-generation attempts per user per UTC day | 5 |
+| `DAILY_EVALUATION_QUESTIONS_PER_USER` | Maximum evaluated questions per user per UTC day | 50 |
+| `GLOBAL_DAILY_INTERVIEW_SESSIONS` | Service-wide interview-generation attempts per UTC day | 100 |
+| `GLOBAL_DAILY_EVALUATION_QUESTIONS` | Service-wide evaluated questions per UTC day | 500 |
+| `EVALUATION_CLAIM_TTL_MINUTES` | Time before a claim left by a crashed evaluator can be retried | 30 |
 
 The backend exits at startup when `SECRET_KEY` is missing. Keep `.env` and provider credentials out of source control and never expose them with a `NEXT_PUBLIC_` prefix.
+Usage limits are enforced with atomic PostgreSQL counters shared across backend replicas, with both per-account and service-wide ceilings. Login identifiers are HMACed before storage. Evaluation attempts count against the quota even if the provider fails, which keeps retries from bypassing the cost guardrail.
 
 ---
 

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlmodel import SQLModel
 
 from backend.core.database import get_session
+from backend.core.config import settings
 from backend.main import app
 from backend.models import db_models  # noqa: F401 - register model metadata
 
@@ -104,8 +105,49 @@ async def test_concurrent_evaluation_only_calls_provider_once(monkeypatch):
             release_provider.set()
             first_response, second_response = await asyncio.gather(first, second)
 
-            assert first_response.status_code == second_response.status_code == 200
-            assert first_response.json() == second_response.json()
+            assert sorted([first_response.status_code, second_response.status_code]) == [200, 409]
+            completed_response = first_response if first_response.status_code == 200 else second_response
+            retry = await client.post(
+                "/scoring/evaluate", json={"session_id": session_id}, headers=headers
+            )
+            assert retry.status_code == 200
+            assert retry.json() == completed_response.json()
+            assert calls == 1
+
+            # A second concurrency case proves the per-user question budget is atomic
+            # across different sessions, not just protected by the session row lock.
+            monkeypatch.setattr(settings, "DAILY_EVALUATION_QUESTIONS_PER_USER", 2)
+            calls = 0
+            provider_started = asyncio.Event()
+            release_provider = asyncio.Event()
+            session_ids = []
+            for _ in range(2):
+                next_session = await client.post(
+                    "/interview/generate",
+                    json={"job_role": "Engineer", "experience_level": "Senior", "industry": "Tech", "num_questions": 1},
+                    headers=headers,
+                )
+                session_id = next_session.json()["session_id"]
+                session_ids.append(session_id)
+                saved = await client.post(
+                    "/scoring/submit",
+                    json={"session_id": session_id, "question_index": 0, "answer": "Saya memimpin proses."},
+                    headers=headers,
+                )
+                assert saved.status_code == 200
+
+            evaluations = [
+                asyncio.create_task(
+                    client.post("/scoring/evaluate", json={"session_id": item}, headers=headers)
+                )
+                for item in session_ids
+            ]
+            await asyncio.wait_for(provider_started.wait(), timeout=5)
+            await asyncio.sleep(0.2)
+            release_provider.set()
+            quota_responses = await asyncio.gather(*evaluations)
+
+            assert sorted(response.status_code for response in quota_responses) == [200, 429]
             assert calls == 1
     finally:
         app.dependency_overrides.clear()

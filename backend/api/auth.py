@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Depends, status
+from fastapi import APIRouter, HTTPException, Depends, Request, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from datetime import timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,6 +10,8 @@ from backend.core.database import get_session
 from backend.core.deps import get_current_user
 from backend.models.db_models import UserDB
 from backend.models.user import User, UserCreate, Token
+from backend.services.usage_limiter import consume_usage, private_subject_key
+from backend.core.config import settings
 
 router = APIRouter()
 
@@ -46,6 +48,7 @@ async def register(user: UserCreate, db: AsyncSession = Depends(get_session)):
 
 @router.post("/token", response_model=Token)
 async def login_for_access_token(
+    request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: AsyncSession = Depends(get_session)
 ):
@@ -53,6 +56,35 @@ async def login_for_access_token(
     Endpoint Login (OAuth2 Standard).
     Menerima username & password, mengembalikan JWT Token.
     """
+    client_ip = request.client.host if request.client else "unknown"
+    ip_allowed = await consume_usage(
+        db,
+        subject_key=private_subject_key("ip", client_ip),
+        action="login",
+        limit=settings.LOGIN_ATTEMPTS_PER_IP_PER_MINUTE,
+        window="minute",
+    )
+    if not ip_allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Terlalu banyak percobaan login. Coba lagi satu menit lagi.",
+            headers={"Retry-After": "60"},
+        )
+
+    identity_ip_allowed = await consume_usage(
+        db,
+        subject_key=private_subject_key("identity_ip", f"{client_ip}\0{form_data.username}"),
+        action="login_identity_ip",
+        limit=settings.LOGIN_ATTEMPTS_PER_IDENTITY_IP_PER_15_MINUTES,
+        window="15-minutes",
+    )
+    if not identity_ip_allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Terlalu banyak percobaan login untuk kombinasi ini. Coba lagi 15 menit lagi.",
+            headers={"Retry-After": "900"},
+        )
+
     if len(form_data.password.encode("utf-8")) > 72:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

@@ -16,6 +16,10 @@ This runbook describes the release checks for an operator with access to the tar
 4. Smoke-test login, session generation, answer submission, evaluation, history retrieval, and history deletion. Check `/health` for process liveness and `/health/ready` for database readiness.
 5. Keep the previous application image available. Prefer a forward fix if the new schema is already in use; only downgrade a revision after reviewing its data impact and testing it against a restored copy. The initial baseline downgrade is intentionally a no-op and must not be treated as a schema reset.
 
+### Legacy JSON import
+
+FastAPI startup currently calls `init_db()`, which attempts to import `backend/data/users.json` and `backend/data/history.json` into PostgreSQL. Docker Compose mounts that directory into the API container, and the same data is included in the backend image. Inspect these files before deployment; do not ship or mount unconsented answer data. This import is separate from Alembic and runs during API startup, so replace it with an explicit one-shot migration before scaling production to multiple API replicas while legacy files are present.
+
 ## Backup and restore drill
 
 Provide `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD` from the secret manager or a protected operator environment. Do not put passwords in command arguments or this document.

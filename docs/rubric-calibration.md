@@ -10,6 +10,8 @@ The rubric is formative guidance, not a hiring decision. Do not change its dimen
 4. Start with at least 20 reviewed examples per level. Review inter-rater agreement and model-versus-adjudicated exact agreement, within-one-point agreement, mean absolute error, signed bias, and quadratic weighted kappa by dimension and level. Kappa is reported as null when expected disagreement is zero.
 5. Review systematic gaps with the raters. Change the rubric or prompt only when the examples support the change, increment `RUBRIC_VERSION`, then rerun the full set and compare reports.
 
+Before collecting labels, agree on a minimum acceptable inter-rater agreement and an escalation process for dimensions where reviewers disagree. The 20-example minimum is an initial operational floor, not evidence that the sample is statistically sufficient. Keep each evaluation run on one model and prompt version; record the model ID, prompt/template version, rubric version, and code revision with the report because the JSONL schema does not enforce those versions per case.
+
 ## Dataset format
 
 Use one JSON object per line. The same anonymous reviewer pair must be used for every example in a level. `reviewer_id` must be a stable alias, not a reviewer name:

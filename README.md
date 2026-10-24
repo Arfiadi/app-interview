@@ -38,17 +38,21 @@
 
 ## 🏗️ System Architecture
 
-Arsitektur aplikasi memisahkan UI, API, penyimpanan, dan penyedia AI. Evaluasi saat ini berjalan pada request API dengan batas konkurensi; antrean kerja dapat ditambahkan jika pengukuran latensi dan beban membutuhkannya.
+Arsitektur aplikasi memisahkan UI, BFF, API, penyimpanan, dan penyedia AI. Evaluasi berjalan sinkron pada request API; maksimal tiga pertanyaan diproses bersamaan dalam satu request evaluasi (bukan batas global antar-request atau replica). Belum ada worker/antrean; keputusan menambahkannya harus didasarkan pada pengukuran latensi dan beban.
 
 ```mermaid
 graph LR
-    User([Candidate]) <--> UI[Next.js UI and BFF]
-    UI <--> |Server-to-server API| API[FastAPI Backend]
+    User([Candidate]) <--> UI[Next.js UI]
+    UI <--> BFF[Next.js API / BFF]
+    BFF <-->|Server-to-server; JWT from HttpOnly cookie| API[FastAPI Backend]
     
-    API --> |Source of truth| DB[(PostgreSQL)]
+    API -->|Source of truth| DB[(PostgreSQL)]
     
-    API <--> |Questions and formative feedback| AI[OpenRouter API]
+    API <-->|Questions and formative feedback| AI[OpenRouter API]
+    Migration[One-shot Alembic job] --> DB
 ```
+
+See [the system architecture](docs/architecture.md) for request flows, data lifecycle, failure handling, and current operational constraints.
 
 ---
 

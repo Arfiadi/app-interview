@@ -25,6 +25,7 @@ AI Interview Coach is a multi-level interview-practice application. The frontend
 
 - `README.md`: setup, architecture, API, and environment configuration.
 - `frontend-app/README.md`: frontend-specific setup and commands.
+- `docs/architecture.md`: read when changing component boundaries, request flows, session lifecycle, or runtime responsibilities.
 - `docs/rubric-calibration.md`: read when changing scoring dimensions, prompts, calibration data, or evaluation metrics.
 - `docs/production-operations.md`: read when changing deployment, secrets, migrations, backup/restore, or observability procedures.
 - `project_recommendations.md`: read when changing release priorities or readiness status.

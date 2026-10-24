@@ -5,20 +5,21 @@ The rubric is formative guidance, not a hiring decision. Do not change its dimen
 ## Build the reviewed set
 
 1. Collect consented, anonymized interview answers across Internship, Junior, Mid-Level, Senior, and Managerial levels and multiple role families.
-2. Have two reviewers independently score each answer on relevance, ownership, evidence, and reasoning from 1 to 4. Resolve disagreements before treating the scores as reference labels.
-3. Run those same examples through the current model, prompt, and rubric version. Keep only the case ID, level, human scores, and model scores in the JSONL dataset; exclude names and raw answers from the metric file.
-4. Start with at least 20 reviewed examples per level. Report exact agreement, within-one-point agreement, mean absolute error, and signed bias by dimension and level.
+2. Have the same two reviewers per level independently score each answer on relevance, ownership, evidence, and reasoning from 1 to 4. Use stable anonymous reviewer IDs, adjudicate disagreements, and record the adjudicated score separately.
+3. Run those same examples through the current model, prompt, and rubric version. Keep only an anonymous case ID, level, anonymous reviewer IDs and scores, adjudicated scores, and model scores in the JSONL dataset; exclude names and raw answers from the metric file.
+4. Start with at least 20 reviewed examples per level. Review inter-rater agreement and model-versus-adjudicated exact agreement, within-one-point agreement, mean absolute error, signed bias, and quadratic weighted kappa by dimension and level. Kappa is reported as null when expected disagreement is zero.
 5. Review systematic gaps with the raters. Change the rubric or prompt only when the examples support the change, increment `RUBRIC_VERSION`, then rerun the full set and compare reports.
 
 ## Dataset format
 
-Use one JSON object per line:
+Use one JSON object per line. The same anonymous reviewer pair must be used for every example in a level. `reviewer_id` must be a stable alias, not a reviewer name:
 
 ```json
-{"case_id":"anon-001","level":"Junior","human_scores":{"relevance":3,"ownership":2,"evidence":2,"reasoning":3},"model_scores":{"relevance":3,"ownership":3,"evidence":2,"reasoning":2}}
+{"case_id":"anon-001","level":"Junior","reviewers":[{"reviewer_id":"rater-a","scores":{"relevance":3,"ownership":2,"evidence":2,"reasoning":3}},{"reviewer_id":"rater-b","scores":{"relevance":3,"ownership":3,"evidence":2,"reasoning":3}}],"adjudicated_scores":{"relevance":3,"ownership":3,"evidence":2,"reasoning":3},"model_scores":{"relevance":3,"ownership":3,"evidence":2,"reasoning":2}}
 ```
 
 The values above illustrate the file format only; they are not benchmark labels. Do not use them as calibration evidence.
+The tool rejects extra dataset or reviewer fields, so raw answers and direct identifiers cannot be accidentally included in the calibration file.
 
 ## Run the report
 

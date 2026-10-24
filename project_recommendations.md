@@ -19,6 +19,7 @@ Skor adalah feedback latihan, bukan prediksi atau keputusan perekrutan.
 - [x] Alembic menjadi jalur migrasi. Tes mencakup skema baru/legacy dan downgrade/reapply tanpa kehilangan data baseline.
 - [x] Kuota login, pembuatan sesi, dan evaluasi atomik per akun/global; OpenRouter mencatat token dan biaya bila provider mengirim nilainya.
 - [x] Tes kontrak mencakup rubrik JSON, sesi tidak lengkap, retry, analytics per level, cookie BFF, readiness, serta penghapusan sesi dan jawabannya.
+- [x] Harness kalibrasi menolak field di luar skema (termasuk raw answer), memvalidasi pasangan reviewer anonim yang konsisten per level dan skor adjudikasi, lalu melaporkan kesepakatan antar-reviewer serta model-versus-adjudikasi.
 - [x] Logging mencakup request ID, durasi request/provider, model, versi rubrik, status/error, dan penggunaan provider tanpa mencatat prompt atau jawaban.
 - [x] Briefing menyebut OpenRouter sebagai provider eksternal dan meminta persetujuan sebelum sesi. Pengguna dapat menghapus satu sesi atau seluruh sesi, termasuk yang belum selesai.
 - [x] `/health` memeriksa liveness; `/health/ready` memeriksa koneksi database; Compose menunggu backend siap sebelum frontend.
@@ -32,7 +33,7 @@ Kerjakan berurutan. Item bertanda `[!]` memerlukan keputusan atau sumber daya da
 1. **[!] Tetapkan kebijakan privasi dan retensi.** Putuskan masa simpan data sesi dan backup, cakupan penghapusan akun, serta apakah bukti persetujuan perlu disimpan. Setelah keputusan ada, samakan disclosure UI, perilaku penghapusan, dan runbook dengan kebijakan tersebut.
    - **Selesai jika:** kebijakan retensi/penghapusan disetujui dan perilaku aplikasi serta backup sesuai kebijakan.
    - **Ketergantungan:** keputusan pemilik produk/privasi; repo belum menetapkan durasi retensi atau penghapusan akun.
-2. **[!] Kalibrasikan rubrik dengan penilai manusia.** Kumpulkan jawaban berizin dan dianonimkan dari semua lima level dan beberapa keluarga role. Minta dua reviewer memberi skor independen, adjudikasi perbedaan, lalu jalankan `backend/scripts/evaluate_rubric_calibration.py`.
+2. **[!] Kalibrasikan rubrik dengan penilai manusia.** Kumpulkan jawaban berizin dan dianonimkan dari semua lima level dan beberapa keluarga role. Minta dua reviewer memberi skor independen, adjudikasi perbedaan, lalu jalankan `backend/scripts/evaluate_rubric_calibration.py` untuk meninjau inter-rater dan model-versus-adjudicated agreement.
    - **Selesai jika:** minimal 20 contoh per level memiliki label hasil adjudikasi, laporan agreement ditinjau, dan perubahan rubric/prompt didukung bukti serta menaikkan `RUBRIC_VERSION`.
    - **Ketergantungan:** dataset berizin dan reviewer; belum ada label manusia sehingga rubrik belum terkalibrasi.
 3. **Siapkan staging dan rehearsal rilis.** Buat environment/database terisolasi, inject secret melalui secret manager, gunakan kredensial non-development, lalu uji migrasi, smoke test seluruh alur, backup/restore, dan rollback aplikasi.

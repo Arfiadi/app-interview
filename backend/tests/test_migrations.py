@@ -49,3 +49,51 @@ def test_initial_migration_creates_or_adopts_schema(tmp_path, existing_schema):
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "0001_initial_schema" in result.stdout + result.stderr
+
+
+def test_followup_migrations_can_roll_back_and_reapply_without_losing_data(tmp_path):
+    database_path = tmp_path / "rollback.sqlite"
+    database_url = f"sqlite+aiosqlite:///{database_path.as_posix()}"
+    repository_root = Path(__file__).resolve().parents[2]
+    environment = os.environ.copy()
+    environment["DATABASE_URL"] = database_url
+    environment["SECRET_KEY"] = "migration-test-only"
+
+    def migrate(*args):
+        return subprocess.run(
+            [sys.executable, "-m", "alembic", "-c", "backend/alembic.ini", *args],
+            cwd=repository_root,
+            env=environment,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    upgraded = migrate("upgrade", "head")
+    assert upgraded.returncode == 0, upgraded.stdout + upgraded.stderr
+
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            "INSERT INTO users VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ("user-1", "rollback-user", "rollback@example.com", "hashed", 1, "2026-01-01", "2026-01-01"),
+        )
+
+    downgraded = migrate("downgrade", "0001_initial_schema")
+    assert downgraded.returncode == 0, downgraded.stdout + downgraded.stderr
+    with sqlite3.connect(database_path) as connection:
+        assert connection.execute("SELECT count(*) FROM users").fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'usage_counters'"
+        ).fetchone() is None
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(sessions)")}
+        assert "evaluation_started_at" not in columns
+
+    reapplied = migrate("upgrade", "head")
+    assert reapplied.returncode == 0, reapplied.stdout + reapplied.stderr
+    with sqlite3.connect(database_path) as connection:
+        assert connection.execute("SELECT count(*) FROM users").fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'usage_counters'"
+        ).fetchone() is not None
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(sessions)")}
+        assert "evaluation_started_at" in columns

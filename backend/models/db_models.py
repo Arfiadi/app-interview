@@ -1,6 +1,7 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
+from sqlalchemy import DateTime
 from sqlmodel import SQLModel, Field, Relationship, JSON, Column
 
 class UserDB(SQLModel, table=True):
@@ -11,8 +12,14 @@ class UserDB(SQLModel, table=True):
     email: str = Field(unique=True, index=True, nullable=False)
     hashed_password: str = Field(nullable=False)
     is_active: bool = Field(default=True)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_type=DateTime(timezone=True),
+    )
+    updated_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_type=DateTime(timezone=True),
+    )
     
     # Relationships
     sessions: List["SessionDB"] = Relationship(back_populates="user", cascade_delete=True)
@@ -32,9 +39,14 @@ class SessionDB(SQLModel, table=True):
     ideal_answers: List[str] = Field(sa_column=Column(JSON, nullable=False))
     
     status: str = Field(default="active", nullable=False)  # active, evaluating, completed, abandoned
-    evaluation_started_at: Optional[datetime] = Field(default=None)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    completed_at: Optional[datetime] = Field(default=None)
+    evaluation_started_at: Optional[datetime] = Field(
+        default=None, sa_type=DateTime(timezone=True)
+    )
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_type=DateTime(timezone=True),
+    )
+    completed_at: Optional[datetime] = Field(default=None, sa_type=DateTime(timezone=True))
     
     # Relationships
     user: UserDB = Relationship(back_populates="sessions")
@@ -48,7 +60,10 @@ class AnswerDB(SQLModel, table=True):
     session_id: uuid.UUID = Field(foreign_key="sessions.id", nullable=False, index=True)
     question_index: int = Field(nullable=False)
     user_answer: str = Field(nullable=False)
-    submitted_at: datetime = Field(default_factory=datetime.utcnow)
+    submitted_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_type=DateTime(timezone=True),
+    )
     
     # Relationships
     session: SessionDB = Relationship(back_populates="answers")
@@ -63,7 +78,10 @@ class EvaluationDB(SQLModel, table=True):
     # Storing list of evaluation results for each question
     per_question_results: List[Dict[str, Any]] = Field(sa_column=Column(JSON, nullable=False))
     
-    evaluated_at: datetime = Field(default_factory=datetime.utcnow)
+    evaluated_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_type=DateTime(timezone=True),
+    )
     
     # Relationships
     session: SessionDB = Relationship(back_populates="evaluation")
@@ -74,6 +92,10 @@ class UsageCounterDB(SQLModel, table=True):
 
     subject_key: str = Field(max_length=80, primary_key=True)
     action: str = Field(max_length=40, primary_key=True)
-    window_start: datetime = Field(nullable=False)
+    window_start: datetime = Field(nullable=False, sa_type=DateTime(timezone=True))
     used_units: int = Field(nullable=False)
-    updated_at: datetime = Field(default_factory=datetime.utcnow, nullable=False)
+    updated_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        nullable=False,
+        sa_type=DateTime(timezone=True),
+    )

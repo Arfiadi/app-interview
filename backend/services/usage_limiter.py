@@ -1,6 +1,6 @@
 import hashlib
 import hmac
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import case
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
@@ -37,7 +37,7 @@ async def consume_usage(
     if units > limit:
         return False
 
-    current = now or datetime.utcnow()
+    current = now or datetime.now(timezone.utc)
     if window == "minute":
         window_start = current.replace(second=0, microsecond=0)
     elif window == "15-minutes":

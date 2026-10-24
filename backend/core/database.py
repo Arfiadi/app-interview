@@ -6,7 +6,7 @@ from backend.core.config import settings
 import json
 import os
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 # Setup async engine
 engine = create_async_engine(
@@ -29,7 +29,7 @@ async def init_db():
     async with async_session() as session:
         await session.execute(
             delete(UsageCounterDB).where(
-                UsageCounterDB.window_start < datetime.utcnow() - timedelta(days=8)
+                UsageCounterDB.window_start < datetime.now(timezone.utc) - timedelta(days=8)
             )
         )
         await session.commit()
@@ -110,11 +110,13 @@ async def migrate_json_data(db: AsyncSession):
                     completed_at_val = None
                     if h.get("timestamp"):
                         try:
-                            completed_at_val = datetime.strptime(h["timestamp"], "%Y-%m-%d %H:%M:%S")
+                            completed_at_val = datetime.strptime(
+                                h["timestamp"], "%Y-%m-%d %H:%M:%S"
+                            ).replace(tzinfo=timezone.utc)
                         except:
-                            completed_at_val = datetime.utcnow()
+                            completed_at_val = datetime.now(timezone.utc)
                     else:
-                        completed_at_val = datetime.utcnow()
+                        completed_at_val = datetime.now(timezone.utc)
                         
                     # Create SessionDB
                     db_sess = SessionDB(

@@ -17,6 +17,7 @@ Skor adalah feedback latihan, bukan prediksi atau keputusan perekrutan.
 - [x] Jawaban tersimpan di PostgreSQL; sesi tidak lengkap ditolak; hasil evaluasi yang sudah selesai dikembalikan saat retry.
 - [x] Klaim evaluasi memakai lease agar retry bersamaan tidak menggandakan panggilan provider; kegagalan provider tidak menghapus jawaban.
 - [x] Alembic menjadi jalur migrasi. Tes mencakup skema baru/legacy dan downgrade/reapply tanpa kehilangan data baseline.
+- [x] Timestamp disimpan sebagai UTC timezone-aware; migrasi 0004 mengonversi kolom lama dengan asumsi nilainya UTC.
 - [x] Kuota login, pembuatan sesi, dan evaluasi atomik per akun/global; OpenRouter mencatat token dan biaya bila provider mengirim nilainya.
 - [x] Tes kontrak mencakup rubrik JSON, sesi tidak lengkap, retry, analytics per level, cookie BFF, readiness, serta penghapusan sesi dan jawabannya.
 - [x] Harness kalibrasi menolak field di luar skema (termasuk raw answer), memvalidasi pasangan reviewer anonim yang konsisten per level dan skor adjudikasi, lalu melaporkan kesepakatan antar-reviewer serta model-versus-adjudikasi.
@@ -37,14 +38,18 @@ Kerjakan berurutan. Item bertanda `[!]` memerlukan keputusan atau sumber daya da
    - **Selesai jika:** minimal 20 contoh per level memiliki label hasil adjudikasi, laporan agreement ditinjau, dan perubahan rubric/prompt didukung bukti serta menaikkan `RUBRIC_VERSION`.
    - **Ketergantungan:** dataset berizin dan reviewer; belum ada label manusia sehingga rubrik belum terkalibrasi.
 3. **Siapkan staging dan rehearsal rilis.** Buat environment/database terisolasi, inject secret melalui secret manager, gunakan kredensial non-development, lalu uji migrasi, smoke test seluruh alur, backup/restore, dan rollback aplikasi.
-   - **Selesai jika:** staging menjalankan versi kandidat, migrasi aman, smoke test lulus, dan backup dapat dipulihkan dengan prosedur terdokumentasi.
-   - **Ketergantungan:** akses dan pemilik environment deployment. Rehearsal di staging belum dilakukan.
+   - **[x] Rehearsal lokal disposable:** image backend/frontend berhasil dibangun; migrasi PostgreSQL berjalan; health/readiness, halaman frontend, register/login/me lulus; backup dapat di-restore ke database lain; downgrade/reapply migrasi mempertahankan data.
+   - **[ ] Belum setara staging rilis:** belum ada environment deployment/secret manager, kredensial staging, atau uji alur AI dengan provider sandbox. Uji lokal tidak memanggil provider berbayar.
+   - **Selesai jika:** staging menjalankan versi kandidat dengan secret manager, alur ujung ke ujung lulus, backup dapat dipulihkan, dan rollback aplikasi terdokumentasi.
+   - **Ketergantungan:** akses dan pemilik environment deployment serta kredensial provider sandbox.
 4. **Tuning biaya dan kuota.** Kumpulkan token/biaya provider dan pola penggunaan dari staging/production; sesuaikan batas akun/global berdasarkan budget dan feedback. Jangan menganggap biaya tersedia bila provider tidak mengembalikannya.
    - **Selesai jika:** budget, kuota, dan alert disetujui pemilik operasi serta diuji pada trafik yang representatif.
    - **Ketergantungan:** data trafik dan biaya nyata; nilai default sekarang adalah guardrail awal.
 5. **Ukur p95 dan putuskan kebutuhan worker.** Agregasikan log durasi request/provider di platform observability. Bandingkan p95 evaluasi dengan target UX dan pantau error/biaya.
    - **Selesai jika:** target p95 ditetapkan dan terukur; worker/polling hanya dibuat jika hasil pengukuran menunjukkan kebutuhan.
    - **Ketergantungan:** platform agregasi metrik dan trafik yang cukup; saat ini aplikasi mencatat durasi tetapi belum mengagregasikan p95.
+6. **Triage advisori dependency frontend sebelum rilis publik.** Build image pada rehearsal melaporkan 18 advisori keseluruhan; audit dependency production melaporkan 6 (1 critical, 4 high, 1 moderate). Tinjau jalur dependency dan versi perbaikan, lalu update lockfile secara terarah.
+   - **Selesai jika:** advisori kritis/tinggi telah diperbaiki atau memiliki mitigasi yang disetujui, lalu lint, test, dan build kembali lulus.
 
 ## Checklist penerimaan rilis publik
 

@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field, ConfigDict
 import asyncio
 import uuid
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from sqlalchemy import and_, or_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
@@ -65,13 +65,13 @@ async def submit_answer(
     db_answer = answer_result.scalars().first()
     if db_answer:
         db_answer.user_answer = req.answer
-        db_answer.submitted_at = datetime.utcnow()
+        db_answer.submitted_at = datetime.now(timezone.utc)
     else:
         db.add(AnswerDB(
             session_id=session_uuid,
             question_index=req.question_index,
             user_answer=req.answer,
-            submitted_at=datetime.utcnow(),
+            submitted_at=datetime.now(timezone.utc),
         ))
 
     await db.commit()
@@ -111,11 +111,14 @@ async def evaluate_session(
                 "industry": db_session.industry,
             },
         }
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     stale_before = now - timedelta(minutes=settings.EVALUATION_CLAIM_TTL_MINUTES)
+    claim_started_at = db_session.evaluation_started_at
+    if claim_started_at is not None and claim_started_at.tzinfo is None:
+        claim_started_at = claim_started_at.replace(tzinfo=timezone.utc)
     stale_claim = (
         db_session.status == "evaluating"
-        and (db_session.evaluation_started_at is None or db_session.evaluation_started_at < stale_before)
+        and (claim_started_at is None or claim_started_at < stale_before)
     )
     if db_session.status == "evaluating" and not stale_claim:
         raise HTTPException(
@@ -155,6 +158,7 @@ async def evaluate_session(
             ),
         )
         .values(status="evaluating", evaluation_started_at=claim_started_at)
+        .execution_options(synchronize_session=False)
     )
     await db.commit()
     if claim_result.rowcount != 1:
@@ -267,12 +271,12 @@ async def evaluate_session(
         session_id=session_uuid,
         overall_score=overall,
         per_question_results=results,
-        evaluated_at=datetime.utcnow(),
+        evaluated_at=datetime.now(timezone.utc),
     )
     db.add(db_eval)
     db_session.status = "completed"
     db_session.evaluation_started_at = None
-    db_session.completed_at = datetime.utcnow()
+    db_session.completed_at = datetime.now(timezone.utc)
     await db.commit()
     logger.info(
         "evaluation_complete request_id=%s rubric_version=%s question_count=%s",

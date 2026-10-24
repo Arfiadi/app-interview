@@ -52,6 +52,7 @@ services:
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
       - LLM_MODEL=${LLM_MODEL}
       - SECRET_KEY=${SECRET_KEY}
+      - PORT=8000
       - DATABASE_URL=${COMPOSE_DATABASE_URL:-postgresql+asyncpg://${POSTGRES_USER:-interview_user}:${POSTGRES_PASSWORD:-interview_password}@postgres:5432/${POSTGRES_DB:-interview_db}}
     depends_on:
       migrate:

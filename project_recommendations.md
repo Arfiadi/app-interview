@@ -1,31 +1,56 @@
-# Rencana Produksi AI Interview Coach
+# Rencana Produk dan Kesiapan Rilis AI Interview Coach
 
-Dokumen ini menggantikan rekomendasi lama yang sudah tidak sesuai dengan implementasi repo. Semua level tetap tersedia: Internship, Junior, Mid-Level, Senior, dan Managerial. Perbedaan level dipakai saat membuat pertanyaan, memberi skor latihan, dan membaca progres.
+## Objektif utama
 
-## Yang sudah dikerjakan pada branch `codex/production-multilevel`
+Menyiapkan AI Interview Coach sebagai produk latihan wawancara multi-level yang aman dan dapat dioperasikan: pengguna bebas memilih Internship, Junior, Mid-Level, Senior, atau Managerial; feedback memakai rubrik yang tervalidasi; jawaban tidak hilang atau diproses berulang tanpa perlu; dan privasi, biaya, serta pemulihan layanan dapat dikelola sebelum rilis publik.
 
-- Penilaian menggunakan rubrik 4 dimensi dengan ekspektasi berbeda per level. Respons AI harus lolos validasi sebelum disimpan; skor dihitung dari rubrik, bukan kemiripan terhadap jawaban ideal.
-- Riwayat dan dashboard dapat menampilkan progres pada level yang sama. Hasil lama tetap dibaca menggunakan format sebelumnya.
-- Jawaban disimpan sebagai sumber utama di PostgreSQL. Evaluasi menolak sesi dengan jawaban kosong, memakai klaim atomik ber-lease agar retry bersamaan tidak menggandakan panggilan AI, mengembalikan hasil tersimpan setelah selesai, dan menjaga jawaban tetap tersedia bila evaluasi AI gagal.
-- Redis dihapus dari stack aktif; antrean kerja baru ditambahkan bila pengukuran latensi menunjukkan kebutuhan.
-- JWT dipindahkan dari `localStorage` ke cookie `HttpOnly` melalui Next.js BFF. Backend mewajibkan `SECRET_KEY` saat startup.
-- Request sesi dan jawaban memiliki batas validasi. Kegagalan simpan/evaluasi ditampilkan ke pengguna dengan opsi mengirim ulang.
-- Dokumen README diperbarui agar klaim fitur dan arsitektur mengikuti kode.
+Skor adalah feedback latihan, bukan prediksi atau keputusan perekrutan.
 
-## Gerbang sebelum rilis publik
+## Status saat ini
 
-1. **Validasi mutu rubrik.** Protokol dan laporan agreement sudah tersedia di `docs/rubric-calibration.md` dan `backend/scripts/evaluate_rubric_calibration.py`. Kumpulkan contoh jawaban berizin untuk semua level dan role, minta dua penilai memberi skor independen, lalu gunakan hasil per dimensi untuk menemukan bias sebelum mengubah rubric/prompt. Belum ada data manusia berlabel, jadi rubrik belum dapat disebut terkalibrasi.
-2. **Test suite kontrak.** Coverage mencakup parsing/validasi rubric JSON, sesi tidak lengkap, retry/idempotensi dan hapus riwayat pada PostgreSQL, analytics per level, atribut cookie BFF, readiness DB, serta penghapusan sesi dan jawabannya. Jalankan `pytest -c pytest.ini` dari `backend/`, lalu `npm test`, `npm run lint`, dan `npm run build` dari `frontend-app/`; tes PostgreSQL tetap opt-in dengan database disposable bernama `*_test`.
-3. **Migrasi skema terkontrol.** Alembic mengadopsi skema lama tanpa mengubah datanya; tes mencakup upgrade fresh/legacy dan downgrade/reapply revisi sambil memeriksa data tetap utuh. Backup/restore PostgreSQL 16 berhasil diuji pada database disposable. Sebelum rollout, tetap uji migrasi dan prosedur rollback aplikasi terhadap salinan backup pada staging dengan versi PostgreSQL production. Downgrade baseline memang no-op agar tidak menghapus data.
-4. **Tinjau batas pemakaian dari data operasional.** Login, pembuatan sesi, dan evaluasi memakai kuota atomik PostgreSQL per akun dan global. Log provider sekarang mencatat token dan biaya yang dikembalikan OpenRouter tanpa menyimpan prompt/jawaban; jika provider tidak memberi nilai biaya, nilainya tetap unavailable. Sesuaikan kuota dari data biaya dan feedback setelah ada trafik production.
-5. **Atasi evaluasi yang terlalu lama.** Klaim evaluasi memakai status dan lease 30 menit. Middleware dan log provider kini mencatat durasi per request/provider untuk agregasi p95; belum ada agregator metrik yang dikonfigurasi. Tambahkan worker/polling jika p95 terukur melewati batas UX.
-6. **Privasi dan observability.** Briefing kini menjelaskan bahwa konteks dan jawaban dikirim ke OpenRouter, meminta persetujuan eksplisit, dan menyatakan sesi tersimpan sampai dihapus. Pengguna dapat menghapus satu sesi atau seluruh sesi termasuk yang belum selesai. Log menghubungkan request ID, model, versi rubric, latency, token, biaya, dan error tanpa mencatat isi jawaban. Kebijakan retensi backup dan penghapusan account-level masih perlu ditetapkan pemilik produk.
-7. **Operasional.** `/health` memeriksa liveness, `/health/ready` memeriksa database, dan Compose menunggu readiness backend sebelum memulai frontend. Panduan secret manager, staging, backup/restore, dan rollback tersedia di `docs/production-operations.md`; restore drill lokal PostgreSQL 16 lulus. Staging, secret manager, retention backup, dan restore drill pada infrastruktur target masih harus disiapkan sebelum publikasi.
+`[x]` selesai di repo atau sudah diverifikasi lokal · `[ ]` belum selesai · `[!]` menunggu data, keputusan, atau akses di luar repo.
 
-## Kriteria rilis
+### Sudah dikerjakan
 
-- Semua level telah dinilai pada kumpulan contoh yang ditinjau manusia.
-- Tidak ada jawaban yang hilang saat retry, refresh, atau kegagalan provider.
-- Evaluasi ulang tidak menimbulkan biaya baru setelah hasil tersimpan.
-- Pengguna memahami skor sebagai feedback latihan dan mengetahui pemrosesan data AI.
-- Backup dapat dipulihkan dan deploy skema dapat diulang dengan aman.
+- [x] Semua level pengalaman tersedia di alur pembuatan pertanyaan, penilaian, riwayat, dan analytics.
+- [x] Rubrik empat dimensi menerapkan ekspektasi sesuai level, memvalidasi respons AI, dan menghitung skor secara konsisten.
+- [x] Jawaban tersimpan di PostgreSQL; sesi tidak lengkap ditolak; hasil evaluasi yang sudah selesai dikembalikan saat retry.
+- [x] Klaim evaluasi memakai lease agar retry bersamaan tidak menggandakan panggilan provider; kegagalan provider tidak menghapus jawaban.
+- [x] Alembic menjadi jalur migrasi. Tes mencakup skema baru/legacy dan downgrade/reapply tanpa kehilangan data baseline.
+- [x] Kuota login, pembuatan sesi, dan evaluasi atomik per akun/global; OpenRouter mencatat token dan biaya bila provider mengirim nilainya.
+- [x] Tes kontrak mencakup rubrik JSON, sesi tidak lengkap, retry, analytics per level, cookie BFF, readiness, serta penghapusan sesi dan jawabannya.
+- [x] Logging mencakup request ID, durasi request/provider, model, versi rubrik, status/error, dan penggunaan provider tanpa mencatat prompt atau jawaban.
+- [x] Briefing menyebut OpenRouter sebagai provider eksternal dan meminta persetujuan sebelum sesi. Pengguna dapat menghapus satu sesi atau seluruh sesi, termasuk yang belum selesai.
+- [x] `/health` memeriksa liveness; `/health/ready` memeriksa koneksi database; Compose menunggu backend siap sebelum frontend.
+- [x] Runbook operasi tersedia di `docs/production-operations.md`. Backup/restore PostgreSQL 16 berhasil diuji pada database disposable.
+- [x] Verifikasi lokal terakhir: backend 35 lulus/1 dilewati, tes PostgreSQL terpisah lulus, frontend 4 lulus, lint/build dan konfigurasi Compose lulus.
+
+### Rencana pengerjaan berikutnya
+
+Kerjakan berurutan. Item bertanda `[!]` memerlukan keputusan atau sumber daya dari pemilik produk/operasi.
+
+1. **[!] Tetapkan kebijakan privasi dan retensi.** Putuskan masa simpan data sesi dan backup, cakupan penghapusan akun, serta apakah bukti persetujuan perlu disimpan. Setelah keputusan ada, samakan disclosure UI, perilaku penghapusan, dan runbook dengan kebijakan tersebut.
+   - **Selesai jika:** kebijakan retensi/penghapusan disetujui dan perilaku aplikasi serta backup sesuai kebijakan.
+   - **Ketergantungan:** keputusan pemilik produk/privasi; repo belum menetapkan durasi retensi atau penghapusan akun.
+2. **[!] Kalibrasikan rubrik dengan penilai manusia.** Kumpulkan jawaban berizin dan dianonimkan dari semua lima level dan beberapa keluarga role. Minta dua reviewer memberi skor independen, adjudikasi perbedaan, lalu jalankan `backend/scripts/evaluate_rubric_calibration.py`.
+   - **Selesai jika:** minimal 20 contoh per level memiliki label hasil adjudikasi, laporan agreement ditinjau, dan perubahan rubric/prompt didukung bukti serta menaikkan `RUBRIC_VERSION`.
+   - **Ketergantungan:** dataset berizin dan reviewer; belum ada label manusia sehingga rubrik belum terkalibrasi.
+3. **Siapkan staging dan rehearsal rilis.** Buat environment/database terisolasi, inject secret melalui secret manager, gunakan kredensial non-development, lalu uji migrasi, smoke test seluruh alur, backup/restore, dan rollback aplikasi.
+   - **Selesai jika:** staging menjalankan versi kandidat, migrasi aman, smoke test lulus, dan backup dapat dipulihkan dengan prosedur terdokumentasi.
+   - **Ketergantungan:** akses dan pemilik environment deployment. Rehearsal di staging belum dilakukan.
+4. **Tuning biaya dan kuota.** Kumpulkan token/biaya provider dan pola penggunaan dari staging/production; sesuaikan batas akun/global berdasarkan budget dan feedback. Jangan menganggap biaya tersedia bila provider tidak mengembalikannya.
+   - **Selesai jika:** budget, kuota, dan alert disetujui pemilik operasi serta diuji pada trafik yang representatif.
+   - **Ketergantungan:** data trafik dan biaya nyata; nilai default sekarang adalah guardrail awal.
+5. **Ukur p95 dan putuskan kebutuhan worker.** Agregasikan log durasi request/provider di platform observability. Bandingkan p95 evaluasi dengan target UX dan pantau error/biaya.
+   - **Selesai jika:** target p95 ditetapkan dan terukur; worker/polling hanya dibuat jika hasil pengukuran menunjukkan kebutuhan.
+   - **Ketergantungan:** platform agregasi metrik dan trafik yang cukup; saat ini aplikasi mencatat durasi tetapi belum mengagregasikan p95.
+
+## Checklist penerimaan rilis publik
+
+- [ ] Rubrik sudah ditinjau manusia untuk seluruh level dan memenuhi minimum sampel yang ditetapkan.
+- [ ] Backend, frontend, tes integrasi PostgreSQL, lint, dan build lulus pada commit kandidat.
+- [ ] Tidak ada jawaban hilang saat retry, refresh, kegagalan provider, atau penghapusan yang diminta pengguna.
+- [ ] Disclosure, bukti persetujuan (jika diwajibkan), retensi, dan penghapusan mengikuti kebijakan yang disetujui.
+- [ ] Secret manager, kuota, alert biaya, dan observability sudah dikonfigurasi di staging/production.
+- [ ] Migrasi, backup/restore, health/readiness, dan rollback sudah direhearsal pada staging.
+- [ ] Target p95 ditetapkan; keputusan memakai worker didasarkan pada pengukuran.

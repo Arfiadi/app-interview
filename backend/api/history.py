@@ -43,6 +43,19 @@ async def get_all_history(
             
     return history_list
 
+
+@router.delete("/all")
+async def delete_all_history(
+    current_user: UserDB = Depends(get_current_user),
+    db: AsyncSession = Depends(get_session),
+):
+    result = await db.execute(select(SessionDB).where(SessionDB.user_id == current_user.id))
+    sessions = result.scalars().all()
+    for session in sessions:
+        await db.delete(session)
+    await db.commit()
+    return {"status": "ok", "deleted_sessions": len(sessions)}
+
 @router.get("/{session_id}")
 async def get_history(
     session_id: str,

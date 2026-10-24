@@ -52,6 +52,10 @@ export function useApi() {
       return request(`/history/delete?id=${session_id}`, "DELETE");
   }, [request]);
 
+  const deleteAllHistory = useCallback(async () => {
+      return request("/history/all", "DELETE");
+  }, [request]);
+
   const getAnalyticsSummary = useCallback(async (experienceLevel?: string) => {
       const query = experienceLevel ? `?experience_level=${encodeURIComponent(experienceLevel)}` : "";
       return request(`/analytics/summary${query}`, "GET");
@@ -69,6 +73,7 @@ export function useApi() {
       saveHistory, 
       getHistory, 
       deleteHistory,
+      deleteAllHistory,
       getAnalyticsSummary,
       getAnalyticsTrend
   };

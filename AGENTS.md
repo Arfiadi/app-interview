@@ -34,4 +34,5 @@ The PostgreSQL integration test is opt-in: set `TEST_DATABASE_URL` to a disposab
 
 - `README.md`: setup, architecture, commands, API reference, and test basics.
 - `docs/rubric-calibration.md`: human-review protocol and rubric agreement report.
+- `docs/production-operations.md`: staging, secret handling, migration, backup, restore, and release checks.
 - `project_recommendations.md`: release readiness and remaining operational work.

@@ -17,7 +17,7 @@ from backend.models import db_models  # noqa: F401 - register model metadata
 
 @pytest.mark.postgres
 @pytest.mark.asyncio
-async def test_concurrent_evaluation_only_calls_provider_once(monkeypatch):
+async def test_postgres_evaluation_concurrency_quota_and_history_deletion(monkeypatch):
     database_url = os.getenv("TEST_DATABASE_URL")
     if not database_url:
         pytest.skip("Set TEST_DATABASE_URL to a disposable PostgreSQL database ending in _test")
@@ -149,6 +149,11 @@ async def test_concurrent_evaluation_only_calls_provider_once(monkeypatch):
 
             assert sorted(response.status_code for response in quota_responses) == [200, 429]
             assert calls == 1
+
+            deleted = await client.delete("/history/all", headers=headers)
+            assert deleted.status_code == 200
+            assert deleted.json() == {"status": "ok", "deleted_sessions": 3}
+            assert (await client.get("/history/all", headers=headers)).json() == []
     finally:
         app.dependency_overrides.clear()
         if test_engine is not None:

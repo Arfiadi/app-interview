@@ -21,6 +21,7 @@ export default function PreInterview() {
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [showBriefingModal, setShowBriefingModal] = useState(false);
   const [matchedHistoryCount, setMatchedHistoryCount] = useState(0);
+  const [aiDisclosureAccepted, setAiDisclosureAccepted] = useState(false);
   const levelGuidance: Record<string, string> = {
     "Internship": "Fokus pada dasar, proyek atau tugas, dan kemampuan belajar.",
     "Junior (1-2 tahun)": "Fokus pada fundamental, kontribusi pribadi, dan eksekusi tugas.",
@@ -30,6 +31,7 @@ export default function PreInterview() {
   };
 
   const handlePreCheck = async () => {
+    setAiDisclosureAccepted(false);
     if (!job || !level || !industry) {
       alert("Mohon lengkapi Job Role, Level, dan Industri.");
       return;
@@ -170,7 +172,7 @@ export default function PreInterview() {
               <Button variant="ghost" onClick={() => setShowBriefingModal(false)}>
                 Batal
               </Button>
-              <Button variant="primary" onClick={startSession}>
+              <Button variant="primary" onClick={startSession} disabled={!aiDisclosureAccepted}>
                 Siap, Mulai Wawancara 🚀
               </Button>
             </>
@@ -184,9 +186,22 @@ export default function PreInterview() {
               <li><strong>Industri:</strong> {industry}</li>
               <li><strong>Total Pertanyaan:</strong> {numQuestions.replace(" (Default)", "")} Soal</li>
             </ul>
-            <p className="text-xs text-text-sub">
-              Jawaban Anda akan diproses oleh layanan AI untuk membuat feedback. Skor bersifat latihan dan bukan prediksi hasil rekrutmen.
-            </p>
+            <div className="rounded-lg border border-indigo-100 bg-indigo-50 p-4 text-sm text-text-sub">
+              <p>
+                Untuk membuat feedback, konteks wawancara dan jawaban Anda dikirim ke OpenRouter, penyedia AI eksternal.
+                Riwayat sesi, termasuk jawaban dan feedback, tersimpan di akun Anda sampai sesi dihapus dari halaman Riwayat.
+                Skor hanya untuk latihan dan bukan prediksi hasil rekrutmen.
+              </p>
+              <label className="mt-3 flex cursor-pointer items-start gap-2 text-gray-700">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={aiDisclosureAccepted}
+                  onChange={(event) => setAiDisclosureAccepted(event.target.checked)}
+                />
+                <span>Saya memahami jawaban saya akan diproses oleh penyedia AI eksternal.</span>
+              </label>
+            </div>
           </div>
         </Modal>
 

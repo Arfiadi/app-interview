@@ -6,14 +6,14 @@ services:
     ports:
       - "5432:5432"
     environment:
-      POSTGRES_DB: interview_db
-      POSTGRES_USER: interview_user
-      POSTGRES_PASSWORD: interview_password
+      POSTGRES_DB: ${POSTGRES_DB:-interview_db}
+      POSTGRES_USER: ${POSTGRES_USER:-interview_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-interview_password}
     volumes:
       - pgdata:/var/lib/postgresql/data
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U interview_user -d interview_db"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -26,7 +26,7 @@ services:
     command: ["alembic", "-c", "backend/alembic.ini", "upgrade", "head"]
     environment:
       - SECRET_KEY=${SECRET_KEY}
-      - DATABASE_URL=postgresql+asyncpg://interview_user:interview_password@postgres:5432/interview_db
+      - DATABASE_URL=${COMPOSE_DATABASE_URL:-postgresql+asyncpg://${POSTGRES_USER:-interview_user}:${POSTGRES_PASSWORD:-interview_password}@postgres:5432/${POSTGRES_DB:-interview_db}}
       - LOGIN_ATTEMPTS_PER_IP_PER_MINUTE=${LOGIN_ATTEMPTS_PER_IP_PER_MINUTE:-100}
       - LOGIN_ATTEMPTS_PER_IDENTITY_IP_PER_15_MINUTES=${LOGIN_ATTEMPTS_PER_IDENTITY_IP_PER_15_MINUTES:-5}
       - DAILY_INTERVIEW_SESSIONS_PER_USER=${DAILY_INTERVIEW_SESSIONS_PER_USER:-5}
@@ -52,11 +52,17 @@ services:
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
       - LLM_MODEL=${LLM_MODEL}
       - SECRET_KEY=${SECRET_KEY}
-      - DATABASE_URL=postgresql+asyncpg://interview_user:interview_password@postgres:5432/interview_db
+      - DATABASE_URL=${COMPOSE_DATABASE_URL:-postgresql+asyncpg://${POSTGRES_USER:-interview_user}:${POSTGRES_PASSWORD:-interview_password}@postgres:5432/${POSTGRES_DB:-interview_db}}
     depends_on:
       migrate:
         condition: service_completed_successfully
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   # --- Service Frontend ---
   frontend:
@@ -70,7 +76,8 @@ services:
       - PYTHON_API_URL=http://backend:8000
       - NEXT_PUBLIC_APP_URL=http://localhost:3005
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:

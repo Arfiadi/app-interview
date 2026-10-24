@@ -70,7 +70,11 @@ Before running the application, create a `.env` file in the repository root:
 | `OPENROUTER_API_KEY` | Your OpenRouter API key | ✅ |
 | `LLM_MODEL` | OpenRouter model ID (e.g. `openai/gpt-4o-mini`) | ✅ |
 | `SECRET_KEY` | JWT signing secret | ✅ |
-| `DATABASE_URL` | PostgreSQL connection string (auto-set in Docker) | Auto |
+| `DATABASE_URL` | PostgreSQL connection string for direct backend development | Local default |
+| `COMPOSE_DATABASE_URL` | Optional database URL injected into Compose services; defaults to the Compose PostgreSQL service | Compose default |
+| `POSTGRES_DB` | Database name for the Compose PostgreSQL service | `interview_db` |
+| `POSTGRES_USER` | User for the Compose PostgreSQL service | `interview_user` |
+| `POSTGRES_PASSWORD` | Password for the Compose PostgreSQL service | Development only |
 | `LOGIN_ATTEMPTS_PER_IP_PER_MINUTE` | Maximum login attempts per client IP (set high enough for trusted proxy traffic) | 100 |
 | `LOGIN_ATTEMPTS_PER_IDENTITY_IP_PER_15_MINUTES` | Maximum attempts per client IP and normalized username | 5 |
 | `DAILY_INTERVIEW_SESSIONS_PER_USER` | Maximum interview-generation attempts per user per UTC day | 5 |
@@ -79,7 +83,7 @@ Before running the application, create a `.env` file in the repository root:
 | `GLOBAL_DAILY_EVALUATION_QUESTIONS` | Service-wide evaluated questions per UTC day | 500 |
 | `EVALUATION_CLAIM_TTL_MINUTES` | Time before a claim left by a crashed evaluator can be retried | 30 |
 
-The backend exits at startup when `SECRET_KEY` is missing. Keep `.env` and provider credentials out of source control and never expose them with a `NEXT_PUBLIC_` prefix.
+The backend exits at startup when `SECRET_KEY` is missing. Keep `.env` and provider credentials out of source control and never expose them with a `NEXT_PUBLIC_` prefix. Compose database credentials are local-development defaults; use a deployment secret manager and unique credentials for staging and production. For a Compose deployment, inject the database URL as `COMPOSE_DATABASE_URL`; direct backend deployments use `DATABASE_URL`. See [the production operations runbook](docs/production-operations.md) before deployment.
 Usage limits are enforced with atomic PostgreSQL counters shared across backend replicas, with both per-account and service-wide ceilings. Login identifiers are HMACed before storage. Evaluation attempts count against the quota even if the provider fails, which keeps retries from bypassing the cost guardrail.
 
 ---
@@ -162,11 +166,18 @@ npm run dev
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/history/all` | Get all past sessions |
+| `DELETE` | `/history/all` | Delete all sessions and their answers, including unfinished sessions |
 | `GET` | `/history/{session_id}` | Get single session detail |
 | `DELETE` | `/history/delete/{session_id}` | Delete a session |
 | `GET` | `/auth/me` | Return the authenticated user profile |
 | `GET` | `/analytics/summary` | Overall stats (total sessions, avg/best score, top role) |
 | `GET` | `/analytics/trend?limit=10` | Score trend over last N sessions |
+
+### Health checks
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/health` | Process liveness |
+| `GET` | `/health/ready` | Database readiness |
 
 ---
 

@@ -8,7 +8,7 @@ import HistoryItem from "@/components/history/HistoryItem";
 
 export default function HistoryPage() {
   const router = useRouter();
-  const { getHistory, deleteHistory, loading, error } = useApi();
+  const { getHistory, deleteHistory, deleteAllHistory, loading, error } = useApi();
   const [historyList, setHistoryList] = useState<any[]>([]);
 
   const refreshHistory = useCallback(async () => {
@@ -46,19 +46,34 @@ export default function HistoryPage() {
       }
   };
 
+  const handleDeleteAll = async () => {
+    if (!confirm("Hapus semua sesi, jawaban, dan feedback, termasuk sesi yang belum selesai? Tindakan ini tidak dapat dibatalkan.")) return;
+    try {
+      await deleteAllHistory();
+      setHistoryList([]);
+    } catch (err: any) {
+      alert(`Gagal menghapus data latihan: ${err.message}`);
+    }
+  };
+
   return (
     <ProtectedRoute>
       <Layout title="Riwayat Sesi">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
           
-          <div className="flex justify-between items-center mb-8 animate-slide-up">
+          <div className="flex flex-wrap justify-between items-center gap-3 mb-8 animate-slide-up">
             <div>
               <h1 className="text-3xl font-bold text-primary">Riwayat Sesi</h1>
               <p className="text-text-sub mt-1">Arsip perjalanan latihan wawancara Anda.</p>
             </div>
-            <Button variant="outline" onClick={() => router.push('/pre-interview')} className="hidden sm:flex">
-              + Sesi Baru
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={handleDeleteAll} className="text-red-600 border-red-200">
+                Hapus Semua Data Latihan
+              </Button>
+              <Button variant="outline" onClick={() => router.push('/pre-interview')} className="hidden sm:flex">
+                + Sesi Baru
+              </Button>
+            </div>
           </div>
 
           {loading && historyList.length === 0 ? (

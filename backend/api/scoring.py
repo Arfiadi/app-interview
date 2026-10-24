@@ -15,6 +15,7 @@ from backend.core.database import get_session
 from backend.core.deps import get_current_user
 from backend.models.db_models import UserDB, SessionDB, AnswerDB, EvaluationDB
 from backend.core.config import settings
+from backend.core.observability import request_id_context
 from backend.services.usage_limiter import consume_usage
 
 router = APIRouter()
@@ -239,16 +240,26 @@ async def evaluate_session(
         db_session.status = "active"
         db_session.evaluation_started_at = None
         await db.commit()
-        logger.warning("Evaluation provider failed for session %s: %s", session_uuid, exc)
+        logger.warning(
+            "evaluation_failed request_id=%s rubric_version=%s error_type=%s",
+            request_id_context.get(),
+            RUBRIC_VERSION,
+            type(exc).__name__,
+        )
         raise HTTPException(
             status_code=502,
             detail="Evaluasi AI belum tersedia. Jawaban Anda tersimpan; silakan coba lagi.",
         )
-    except Exception:
+    except Exception as exc:
         db_session.status = "active"
         db_session.evaluation_started_at = None
         await db.commit()
-        logger.exception("Evaluation failed for session %s", session_uuid)
+        logger.error(
+            "evaluation_failed request_id=%s rubric_version=%s error_type=%s",
+            request_id_context.get(),
+            RUBRIC_VERSION,
+            type(exc).__name__,
+        )
         raise HTTPException(status_code=500, detail="Evaluasi gagal. Jawaban Anda tetap tersimpan.")
 
     overall = round(sum(item["score"] for item in results) / len(results), 1) if results else 0.0
@@ -263,6 +274,12 @@ async def evaluate_session(
     db_session.evaluation_started_at = None
     db_session.completed_at = datetime.utcnow()
     await db.commit()
+    logger.info(
+        "evaluation_complete request_id=%s rubric_version=%s question_count=%s",
+        request_id_context.get(),
+        RUBRIC_VERSION,
+        len(results),
+    )
 
     return {
         "session_id": req.session_id,

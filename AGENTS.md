@@ -22,6 +22,7 @@ uvicorn main:app --reload --host 0.0.0.0 --port 8000
 Frontend, from `frontend-app/` after `npm install`:
 
 ```bash
+npm test
 npm run lint
 npm run build
 npm run dev

@@ -177,7 +177,7 @@ export default function Dashboard() {
             <div className="bg-red-50 text-red-600 p-6 rounded-2xl border border-red-100 text-center mb-8">
               <h3 className="font-bold text-lg mb-1">Gagal memuat data Dashboard</h3>
               <p className="text-sm">Pastikan server database dan backend sedang berjalan dengan benar.</p>
-              <Button onClick={fetchDashboardData} className="mt-4" size="sm">Coba Lagi</Button>
+              <Button onClick={() => void fetchDashboardData()} className="mt-4" size="sm">Coba Lagi</Button>
             </div>
           ) : summary && summary.total_sessions === 0 ? (
             /* Empty State */

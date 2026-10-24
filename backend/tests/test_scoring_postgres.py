@@ -115,7 +115,7 @@ async def test_concurrent_evaluation_only_calls_provider_once(monkeypatch):
             assert calls == 1
 
             # A second concurrency case proves the per-user question budget is atomic
-            # across different sessions, not just protected by the session row lock.
+            # across different sessions, not just protected by the per-session claim.
             monkeypatch.setattr(settings, "DAILY_EVALUATION_QUESTIONS_PER_USER", 2)
             calls = 0
             provider_started = asyncio.Event()

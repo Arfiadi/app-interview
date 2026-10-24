@@ -64,7 +64,7 @@ async def test_analytics_endpoints(client: AsyncClient, db_session):
     sess2 = SessionDB(
         user_id=u_uuid,
         job_role="Product Manager",
-        experience_level="Mid",
+        experience_level="Senior",
         industry="Finance",
         num_questions=2,
         questions=["Q1", "Q2"],
@@ -102,3 +102,14 @@ async def test_analytics_endpoints(client: AsyncClient, db_session):
     assert trend_data[0]["score"] == 85.0
     assert trend_data[1]["score"] == 90.0
     assert trend_data[0]["job_role"] == "Product Manager"
+
+    level_summary = await client.get("/analytics/summary?experience_level=Mid", headers=headers)
+    assert level_summary.status_code == 200
+    assert level_summary.json()["total_sessions"] == 1
+    assert level_summary.json()["avg_score"] == 85.0
+
+    level_trend = await client.get("/analytics/trend?experience_level=Senior", headers=headers)
+    assert level_trend.status_code == 200
+    assert len(level_trend.json()) == 1
+    assert level_trend.json()[0]["experience_level"] == "Senior"
+    assert level_trend.json()[0]["score"] == 90.0

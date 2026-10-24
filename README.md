@@ -206,6 +206,14 @@ cd backend
 pytest -c pytest.ini
 ```
 
+Frontend checks, from `frontend-app/`:
+
+```bash
+npm test
+npm run lint
+npm run build
+```
+
 ---
 
 ## 📝 Changelog

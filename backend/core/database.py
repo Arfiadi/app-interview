@@ -1,6 +1,6 @@
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
-from sqlmodel import SQLModel, select
+from sqlmodel import select
 from backend.core.config import settings
 import json
 import os
@@ -22,13 +22,7 @@ async_session = sessionmaker(
 )
 
 async def init_db():
-    """Initialize database tables and run data migration."""
-    # Importing models to make sure they are registered on SQLModel.metadata
-    from backend.models.db_models import UserDB, SessionDB, AnswerDB, EvaluationDB
-    async with engine.begin() as conn:
-        await conn.run_sync(SQLModel.metadata.create_all)
-        
-    # Run data migration from JSON
+    """Import legacy JSON data after the deployment schema migration has run."""
     async with async_session() as session:
         try:
             await migrate_json_data(session)

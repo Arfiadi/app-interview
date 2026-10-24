@@ -113,10 +113,15 @@ python -m venv .venv
 source .venv/bin/activate
 
 pip install -r requirements.txt
+alembic -c alembic.ini upgrade head
 uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ```
 *(Ensure PostgreSQL is running locally and configure `DATABASE_URL` in `.env`.)*
 </details>
+
+Database schema changes are versioned with Alembic. Docker Compose runs the migration service before starting the backend. For production deployments, run `alembic -c backend/alembic.ini upgrade head` once as a deployment step before rolling out API instances; do not run migrations concurrently from every API replica. The first revision creates a fresh schema or adopts the legacy schema after checking required tables, columns, and unique indexes. Back up an existing database before its first migration.
+
+Create later revisions from the `backend` directory with `alembic revision --autogenerate -m "describe schema change"`, review the generated migration, and test both upgrade and downgrade behavior before deployment.
 
 <details>
 <summary><strong>Frontend Setup</strong></summary>

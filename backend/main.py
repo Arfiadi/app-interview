@@ -14,7 +14,6 @@ load_dotenv()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Initialize database and run migrations
     await init_db()
     
     

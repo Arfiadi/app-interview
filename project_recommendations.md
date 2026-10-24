@@ -16,7 +16,7 @@ Dokumen ini menggantikan rekomendasi lama yang sudah tidak sesuai dengan impleme
 
 1. **Validasi mutu rubrik.** Kumpulkan contoh jawaban untuk semua level dan role; minta penilai manusia meninjau kesesuaian skor, bukti, dan feedback. Perbaiki rubric/prompt berdasarkan perbedaan sistematis.
 2. **Lengkapi test suite yang ada.** Tambahkan kontrak untuk rubric JSON, validasi, sesi tidak lengkap, retry/idempotensi, level analytics, dan cookie BFF. Tes SQLite tidak membuktikan penguncian row PostgreSQL; verifikasi perilaku lock dengan tes integrasi PostgreSQL sebelum rilis.
-3. **Migrasi skema terkontrol.** Perkenalkan Alembic dan proses baseline yang aman untuk database yang sudah ada. Hindari menjadikan `create_all()` sebagai mekanisme migrasi deployment.
+3. **Migrasi skema terkontrol.** Gunakan Alembic untuk semua perubahan skema berikutnya. Baseline awal tidak mengubah tabel lama: migrasi memeriksa tabel dan indeks wajib, lalu hanya mencatat versi; jalankan dulu pada salinan backup database sebelum rollout.
 4. **Lindungi endpoint dari abuse.** Terapkan rate limit pada login, pembuatan sesi, dan evaluasi; beri batas biaya/token per akun; batasi konkurensi provider dan jumlah retry.
 5. **Atasi evaluasi yang terlalu lama.** Saat ini transaksi dan lock row sesi dipertahankan selama panggilan AI. Ukur p95 dan penggunaan koneksi; pindahkan evaluasi ke worker dengan status job dan pemulihan setelah restart sebelum menaikkan beban atau jumlah worker.
 6. **Privasi dan observability.** Tampilkan disclosure pemrosesan jawaban oleh provider eksternal, retensi, dan penghapusan. Log latency, request ID, versi model/rubrik, error, dan biaya tanpa menyimpan isi jawaban.

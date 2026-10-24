@@ -1,38 +1,55 @@
 # Repository guidance
 
-AI Interview Coach uses Next.js for the UI and browser-facing BFF, FastAPI for the API, and PostgreSQL as the source of truth for application data.
+AI Interview Coach is a multi-level interview-practice application. The frontend is Next.js and includes the browser-facing BFF; the API is FastAPI; PostgreSQL is the persistent source of truth; OpenRouter provides AI responses.
 
-## Project conventions
+## Working rules
 
-- Keep browser authentication behind the Next.js API layer. Use the existing HttpOnly cookie helpers; do not expose access tokens to browser JavaScript or store them in local storage.
-- Validate input at API boundaries. Do not log secrets, access tokens, or interview answer text.
-- Persist application data through the backend database layer. Version schema changes with Alembic; review generated migrations and do not run production migrations concurrently from API replicas.
-- For behavior changes, run the targeted checks for the affected layer and add regression coverage when it meaningfully protects the behavior.
+- Inspect `git status` and relevant callers, tests, and configuration before editing. Preserve unrelated user changes and keep the diff focused.
+- Follow existing module boundaries and API contracts. Make the smallest coherent change; add regression coverage when behavior changes.
+- Keep access tokens server-side behind the Next.js BFF and its HttpOnly cookie helpers. Never place tokens in browser storage.
+- Validate inputs at API boundaries. Do not log or send secrets, access tokens, prompts, or interview answers to logs or unrelated external services.
+- Treat interview data and legacy JSON files under `backend/data/` as potentially sensitive. Do not copy them to another environment or include them in calibration data without verifying consent and anonymization.
+- Use Alembic for schema changes. Review migrations and test upgrade/downgrade behavior only against disposable databases; never run production migrations from API replicas.
+- Do not deploy, publish, or run destructive data operations unless the task explicitly authorizes them.
+- Stage only files related to the task. Do not reset, clean, or overwrite existing user changes.
 
-## Common commands
+## Repository map
 
-Backend, from `backend/` with dependencies installed and `DATABASE_URL` configured:
+- `backend/api/`, `backend/services/`, `backend/models/`, `backend/core/`: API routes, business logic, data models, and infrastructure.
+- `backend/tests/`: backend unit, API, migration, and opt-in PostgreSQL integration tests.
+- `backend/migrations/`: Alembic schema history.
+- `frontend-app/src/pages/api/`: Next.js BFF routes; `frontend-app/src/`: UI and client logic.
+- `docs/`: operational and rubric-calibration guidance.
+
+## Read references when relevant
+
+- `README.md`: setup, architecture, API, and environment configuration.
+- `frontend-app/README.md`: frontend-specific setup and commands.
+- `docs/rubric-calibration.md`: read when changing scoring dimensions, prompts, calibration data, or evaluation metrics.
+- `docs/production-operations.md`: read when changing deployment, secrets, migrations, backup/restore, or observability procedures.
+- `project_recommendations.md`: read when changing release priorities or readiness status.
+
+Read only the references relevant to the task and verify that referenced files exist. Do not treat linked documents as automatically loaded.
+
+## Verification
+
+Run checks from the indicated directory after installing the project dependencies:
 
 ```bash
-pytest -c pytest.ini
-alembic -c alembic.ini upgrade head
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
-```
+# backend/ — TEST_DATABASE_URL is optional for the ordinary suite
+python -m pytest -c pytest.ini
 
-Frontend, from `frontend-app/` after `npm install`:
+# backend/ — schema change rehearsal on the configured disposable database
+python -m alembic -c alembic.ini upgrade head
 
-```bash
+# frontend-app/
 npm test
 npm run lint
 npm run build
-npm run dev
 ```
 
-The PostgreSQL integration test is opt-in: set `TEST_DATABASE_URL` to a disposable PostgreSQL database whose name ends in `_test` before running the backend tests.
+The PostgreSQL integration test runs only when `TEST_DATABASE_URL` points to a disposable PostgreSQL database whose name ends in `_test`. Never point it at staging or production data.
 
-## Documentation
+Run the Alembic command only after confirming `DATABASE_URL` points to a disposable database. Staging/production migrations are release operations described in `docs/production-operations.md` and require explicit task authorization.
 
-- `README.md`: setup, architecture, commands, API reference, and test basics.
-- `docs/rubric-calibration.md`: human-review protocol and rubric agreement report.
-- `docs/production-operations.md`: staging, secret handling, migration, backup, restore, and release checks.
-- `project_recommendations.md`: release readiness and remaining operational work.
+Run focused checks first, then broader checks proportionate to the change. Before finishing, inspect the diff and report actual commands/results, failures, and checks that remain unverified. Do not claim a check passed unless it ran successfully.

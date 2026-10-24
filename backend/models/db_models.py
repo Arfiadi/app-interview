@@ -32,7 +32,6 @@ class SessionDB(SQLModel, table=True):
     ideal_answers: List[str] = Field(sa_column=Column(JSON, nullable=False))
     
     status: str = Field(default="active", nullable=False)  # active, completed, abandoned
-    created_at: datetime = Field(sa_column=Column(JSON, default=datetime.utcnow)) # wait, default_factory is better
     created_at: datetime = Field(default_factory=datetime.utcnow)
     completed_at: Optional[datetime] = Field(default=None)
     

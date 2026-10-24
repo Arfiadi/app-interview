@@ -5,7 +5,6 @@ import { useAuth } from "@/context/AuthContext";
 interface UserMenuProps {
   user: {
     username: string;
-    token: string;
     email?: string;
   };
 }

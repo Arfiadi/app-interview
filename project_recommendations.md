@@ -1,42 +1,31 @@
-# Rekomendasi Perencanaan dan Optimasi Proyek `app-interview`
+# Rencana Produksi AI Interview Coach
 
-Berdasarkan hasil penelusuran struktur kode dan teknologi yang digunakan saat ini (Backend FastAPI + AI, Frontend Next.js Vanilla JS, Docker), berikut adalah rekomendasi komprehensif untuk *next planning* dan optimasi proyek Anda:
+Dokumen ini menggantikan rekomendasi lama yang sudah tidak sesuai dengan implementasi repo. Semua level tetap tersedia: Internship, Junior, Mid-Level, Senior, dan Managerial. Perbedaan level dipakai saat membuat pertanyaan, memberi skor latihan, dan membaca progres.
 
-## 1. Arsitektur (Architecture & Infrastructure)
-Saat ini proyek tampak menggunakan penyimpanan lokal atau JSON (terlihat dari konfigurasi volume `./backend/data:/app/data`) dan pemrosesan AI secara sinkron.
+## Yang sudah dikerjakan pada branch `codex/production-multilevel`
 
-- **Migrasi ke Database Relasional/NoSQL**: Gantilah penyimpanan file lokal dengan database yang tangguh seperti **PostgreSQL** (cocok untuk data relasional seperti user dan history) atau **MongoDB** (cocok untuk menyimpan dokumen hasil respons LLM yang tidak terstruktur). Anda dapat menggunakan ORM seperti SQLAlchemy (SQLModel) atau Prisma.
-- **Background Task Processing**: Pemanggilan ke OpenRouter dan pemrosesan NLP (HuggingFace/Yake) memakan waktu dan dapat memblokir *event loop* di FastAPI. Sangat disarankan untuk mengimplementasikan *Message Broker* (seperti **Redis + Celery** atau **RQ**) untuk memproses AI *scoring* di *background*, sehingga UX di frontend tetap responsif.
-- **Caching**: Gunakan **Redis** untuk *caching* respons LLM pada pertanyaan yang mirip atau untuk menyimpan *state* sementara, guna menghemat biaya API.
+- Penilaian menggunakan rubrik 4 dimensi dengan ekspektasi berbeda per level. Respons AI harus lolos validasi sebelum disimpan; skor dihitung dari rubrik, bukan kemiripan terhadap jawaban ideal.
+- Riwayat dan dashboard dapat menampilkan progres pada level yang sama. Hasil lama tetap dibaca menggunakan format sebelumnya.
+- Jawaban disimpan sebagai sumber utama di PostgreSQL. Evaluasi menolak sesi dengan jawaban kosong, mengunci row sesi selama evaluasi agar retry bersamaan tidak menggandakan panggilan AI, mengembalikan hasil tersimpan setelah selesai, dan menjaga jawaban tetap tersedia bila evaluasi AI gagal.
+- Redis dihapus dari stack aktif; antrean kerja baru ditambahkan bila pengukuran latensi menunjukkan kebutuhan.
+- JWT dipindahkan dari `localStorage` ke cookie `HttpOnly` melalui Next.js BFF. Backend mewajibkan `SECRET_KEY` saat startup.
+- Request sesi dan jawaban memiliki batas validasi. Kegagalan simpan/evaluasi ditampilkan ke pengguna dengan opsi mengirim ulang.
+- Dokumen README diperbarui agar klaim fitur dan arsitektur mengikuti kode.
 
-## 2. Penulisan Kode (Code Quality & Best Practices)
+## Gerbang sebelum rilis publik
 
-**Frontend (Next.js):**
-- **Migrasi ke TypeScript**: Saat ini frontend menggunakan vanilla JavaScript ([.jsx](file:///d:/Kuliah/Project/app-interview/frontend-app/src/pages/login.jsx) dan [jsconfig.json](file:///d:/Kuliah/Project/app-interview/frontend-app/jsconfig.json)). Melakukan proses *refactoring* ke **TypeScript** (`.tsx`) akan meminimalisir *runtime error*, memberikan *auto-complete* yang lebih baik, dan membuat kode jauh lebih mudah di- *maintain*.
-- **Transisi ke Next.js App Router**: Proyek ini menggunakan React 19 dengan Next.js versi 15/16, tetapi masih memakai *Pages Router* (`src/pages`). Migrasi ke **App Router** (`src/app`) sangat disarankan untuk memanfaatkan fitur *React Server Components (RSC)* demi performa dan SEO yang jauh lebih optimal.
-- **State Management**: Pastikan memisahkan logika UI dari logika *fetching* API (misalnya dengan menggunakan React Query / SWR).
+1. **Validasi mutu rubrik.** Kumpulkan contoh jawaban untuk semua level dan role; minta penilai manusia meninjau kesesuaian skor, bukti, dan feedback. Perbaiki rubric/prompt berdasarkan perbedaan sistematis.
+2. **Lengkapi test suite yang ada.** Tambahkan kontrak untuk rubric JSON, validasi, sesi tidak lengkap, retry/idempotensi, level analytics, dan cookie BFF. Tes SQLite tidak membuktikan penguncian row PostgreSQL; verifikasi perilaku lock dengan tes integrasi PostgreSQL sebelum rilis.
+3. **Migrasi skema terkontrol.** Perkenalkan Alembic dan proses baseline yang aman untuk database yang sudah ada. Hindari menjadikan `create_all()` sebagai mekanisme migrasi deployment.
+4. **Lindungi endpoint dari abuse.** Terapkan rate limit pada login, pembuatan sesi, dan evaluasi; beri batas biaya/token per akun; batasi konkurensi provider dan jumlah retry.
+5. **Atasi evaluasi yang terlalu lama.** Saat ini transaksi dan lock row sesi dipertahankan selama panggilan AI. Ukur p95 dan penggunaan koneksi; pindahkan evaluasi ke worker dengan status job dan pemulihan setelah restart sebelum menaikkan beban atau jumlah worker.
+6. **Privasi dan observability.** Tampilkan disclosure pemrosesan jawaban oleh provider eksternal, retensi, dan penghapusan. Log latency, request ID, versi model/rubrik, error, dan biaya tanpa menyimpan isi jawaban.
+7. **Operasional.** Siapkan staging, secret manager, backup PostgreSQL, uji pemulihan backup, health/readiness checks untuk dependency, serta prosedur rollback aplikasi dan skema.
 
-**Backend (FastAPI):**
-- **Unit Testing**: Tambahkan *folder* `tests` dan implementasikan pengujian otomatis menggunakan **Pytest**. Mengingat aplikasi ini menggunakan LLM, Anda bisa membuat *mocking* untuk OpenRouter guna menguji *logic* internal (scoring, dll) tanpa melakukan hit API sungguhan.
-- **Pydantic V2 & Dependency Injection**: Pastikan semua validasi masuk/keluar memanfaatkan model Pydantic secara ketat. Maksimalkan fitur *Dependency Injection* (Depends) bawaan FastAPI untuk *auth* dan injeksi layanan database.
+## Kriteria rilis
 
-## 3. Fitur Tambahan (Features Enhancement)
-- **Simulasi Wawancara via Suara (Voice-to-Text & Text-to-Speech)**: Interview berbasis teks terasa kurang autentik. Anda bisa menggunakan *Web Speech API* di frontend atau mengintegrasikan model seperti **OpenAI Whisper** dan komponen TTS (Text-to-Speech) agar user bisa menjawab dengan suara, dan AI juga membalas dengan suara.
-- **Real-time Video/Audio Analysis**: Untuk tahap lanjutan, tambahkan fitur yang menganalisa gerak-gerik atau ekspresi wajah pengguna selama wawancara menggunakan model CV (Computer Vision) ringan di browser (misal: *tracking eye contact* atau kejelasan artikulasi).
-- **Dashboard Analitik Dinamis**: Tambahkan visualisasi grafik pada halaman *dashboard* atau *results* (menggunakan Chart.js atau Recharts) yang memperlihatkan tren peningkatan performa *interview* user berdasarkan tag kompetensi tertentu (misal: *technical*, *communication*, *problem-solving*).
-- **Export Laporan (PDF/Docx)**: Fitur untuk mendownload transkrip *interview* dan *feedback score* dalam bentuk PDF agar pengguna bisa membagikannya kepada mentor.
-
-## 4. DevOps & Lainnya
-- **CI/CD Pipeline**: Setup **GitHub Actions** atau Gitlab CI agar setiap kode yang di-*push* otomatis menjalankan *linter* (ESLint / Flake8) dan *unit tests*.
-- **Docker Multi-Stage Build**: Optimalkan [Dockerfile](file:///d:/Kuliah/Project/app-interview/backend/Dockerfile) baik di backend maupun frontend dengan *multi-stage build* untuk memperkecil ukuran *image* Docker.
-- **Monitoring & Logging**: Jika proyek ini siap dirilis (*production*), tambahkan *tool logging* dan *error tracking* seperti **Sentry** untuk menangkap *error* AI dan **Prometheus/Grafana** untuk memonitor performa server.
-
-*** 
-
-### Langkah Selanjutnya?
-Sebagai langkah awal, saya merekomendasikan:
-1. **Migrasi Frontend ke TypeScript**
-2. **Setup Database Asli (PostgreSQL) di Backend**
-3. **Membuat Setup Unit Test di Backend**
-
-Beri tahu saya jika Anda ingin saya langsung membantu mengeksekusi salah satu dari rekomendasi di atas!
+- Semua level telah dinilai pada kumpulan contoh yang ditinjau manusia.
+- Tidak ada jawaban yang hilang saat retry, refresh, atau kegagalan provider.
+- Evaluasi ulang tidak menimbulkan biaya baru setelah hasil tersimpan.
+- Pengguna memahami skor sebagai feedback latihan dan mengetahui pemrosesan data AI.
+- Backup dapat dipulihkan dan deploy skema dapat diulang dengan aman.

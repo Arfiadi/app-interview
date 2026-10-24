@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import Layout from '@/components/common/Layout';
 import ProtectedRoute from '@/components/auth/ProtectedRoute';
@@ -19,6 +19,7 @@ interface TrendItem {
   job_role: string;
   score: number;
   date: string;
+  experience_level: string;
   x?: number;
   y?: number;
 }
@@ -30,24 +31,54 @@ export default function Dashboard() {
 
   const [summary, setSummary] = useState<SummaryData | null>(null);
   const [trend, setTrend] = useState<TrendItem[]>([]);
+  const [selectedLevel, setSelectedLevel] = useState("");
   const [activePoint, setActivePoint] = useState<any>(null);
   const [activePointIndex, setActivePointIndex] = useState<number | null>(null);
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = useCallback(async (level = selectedLevel) => {
     try {
-      const summaryData = await getAnalyticsSummary();
+      const summaryData = await getAnalyticsSummary(level || undefined);
       setSummary(summaryData);
-      
-      const trendData = await getAnalyticsTrend(10);
+      const trendData = await getAnalyticsTrend(50);
       setTrend(trendData || []);
+      if (!selectedLevel && trendData?.length) {
+        setSelectedLevel(trendData[trendData.length - 1].experience_level || "");
+      }
     } catch (err) {
       console.error('Failed to load dashboard data:', err);
     }
-  };
+  }, [getAnalyticsSummary, getAnalyticsTrend, selectedLevel]);
 
   useEffect(() => {
-    fetchDashboardData();
-  }, []);
+    let active = true;
+    const loadInitialData = async () => {
+      try {
+        const trendData = await getAnalyticsTrend(50);
+        if (!active) return;
+        setTrend(trendData || []);
+        const latestLevel = trendData?.[trendData.length - 1]?.experience_level || "";
+        setSelectedLevel(latestLevel);
+        const summaryData = await getAnalyticsSummary(latestLevel || undefined);
+        if (active) setSummary(summaryData);
+      } catch (err) {
+        console.error('Failed to load dashboard data:', err);
+      }
+    };
+    void loadInitialData();
+    return () => { active = false; };
+  }, [getAnalyticsSummary, getAnalyticsTrend]);
+
+  useEffect(() => {
+    if (!selectedLevel) return;
+    let active = true;
+    getAnalyticsSummary(selectedLevel)
+      .then((summaryData) => { if (active) setSummary(summaryData); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [selectedLevel, getAnalyticsSummary]);
+
+  const availableLevels = Array.from(new Set(trend.map((item) => item.experience_level).filter(Boolean)));
+  const visibleTrend = selectedLevel ? trend.filter((item) => item.experience_level === selectedLevel) : trend;
 
   // Custom SVG Chart dimensions
   const chartWidth = 600;
@@ -62,10 +93,10 @@ export default function Dashboard() {
 
   // Calculate coordinates for SVG path
   const getCoordinates = (): TrendItem[] => {
-    if (!trend || trend.length === 0) return [];
+    if (!visibleTrend || visibleTrend.length === 0) return [];
     
-    return trend.map((point, i) => {
-      const x = paddingLeft + (trend.length > 1 ? (i * width) / (trend.length - 1) : width / 2);
+    return visibleTrend.map((point, i) => {
+      const x = paddingLeft + (visibleTrend.length > 1 ? (i * width) / (visibleTrend.length - 1) : width / 2);
       // Score maps from 0-100 to height-0 (inverted y axis)
       const y = paddingTop + height - (point.score * height) / 100;
       return { x, y, ...point };
@@ -155,8 +186,8 @@ export default function Dashboard() {
                 🎓
               </div>
               <h2 className="text-2xl font-bold text-gray-800 mb-2">Simulasi Pertama Anda Menanti!</h2>
-              <p className="text-gray-500 max-w-md mx-auto mb-8">
-                Anda belum menyelesaikan sesi latihan wawancara. Mulailah latihan pertama Anda untuk mengukur skor, mendapatkan analisis kata kunci, dan umpan balik AI yang personal.
+                <p className="text-gray-500 max-w-md mx-auto mb-8">
+                 Anda belum menyelesaikan sesi latihan wawancara. Mulailah latihan untuk mendapatkan penilaian rubrik dan feedback yang sesuai dengan level Anda.
               </p>
               <Button onClick={() => router.push('/pre-interview')} size="lg">
                 Mulai Simulasi Wawancara 🚀
@@ -207,7 +238,7 @@ export default function Dashboard() {
                     💼
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider truncate">Topik Favorit</h3>
+                    <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider truncate">Role Utama</h3>
                     <p className="text-xl font-extrabold text-purple-600 mt-1 truncate" title={summary?.top_role}>
                       {summary?.top_role}
                     </p>
@@ -224,8 +255,20 @@ export default function Dashboard() {
                   <div className="flex justify-between items-center mb-6">
                     <div>
                       <h2 className="text-xl font-bold text-gray-800">Tren Kemajuan Skor</h2>
-                      <p className="text-sm text-gray-500">Nilai dari 10 latihan terakhir Anda</p>
+                      <p className="text-sm text-gray-500">Tren hanya membandingkan sesi pada level yang sama.</p>
                     </div>
+                    {availableLevels.length > 0 && (
+                      <label className="text-xs text-gray-600 flex flex-col gap-1">
+                        Level
+                        <select
+                          value={selectedLevel}
+                          onChange={(event) => setSelectedLevel(event.target.value)}
+                          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800"
+                        >
+                          {availableLevels.map((level) => <option key={level} value={level}>{level}</option>)}
+                        </select>
+                      </label>
+                    )}
                   </div>
 
                   {coords.length > 0 ? (
@@ -337,6 +380,7 @@ export default function Dashboard() {
                           <div className="font-semibold border-b border-gray-700 pb-1 mb-1 truncate">
                             {activePoint.job_role}
                           </div>
+                          <div className="text-[10px] text-gray-400">{activePoint.experience_level}</div>
                           <div className="flex justify-between mt-1 text-gray-300">
                             <span>Skor:</span>
                             <span className="font-bold text-amber-400">{activePoint.score} / 100</span>

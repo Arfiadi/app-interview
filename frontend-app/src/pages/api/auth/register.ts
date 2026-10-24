@@ -1,14 +1,14 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
+import { backendUrl } from '@/lib/serverApi';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "POST") return res.status(405).json({ message: "Method not allowed" });
 
-  if (!process.env.PYTHON_API_URL) {
-    return res.status(500).json({ detail: "Konfigurasi Server Error: PYTHON_API_URL belum dikonfigurasi di dashboard Vercel." });
-  }
+  const url = backendUrl('/auth/register');
+  if (!url) return res.status(500).json({ message: 'Backend belum dikonfigurasi.' });
 
   try {
-    const pythonRes = await fetch(`${process.env.PYTHON_API_URL}/auth/register`, {
+    const pythonRes = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(req.body),

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useRouter } from "next/router";
 
 export function useApi() {
@@ -6,36 +6,24 @@ export function useApi() {
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
-  async function request(url: string, method: string = "GET", body: any = null) {
+  const request = useCallback(async (url: string, method: string = "GET", body: any = null) => {
     setLoading(true);
     setError(null);
     try {
       const endpoint = `/api${url}`; 
       
       const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (typeof window !== "undefined") {
-        const storedUser = localStorage.getItem("user");
-        if (storedUser) {
-          try {
-            const parsed = JSON.parse(storedUser);
-            if (parsed.token) {
-              headers["Authorization"] = `Bearer ${parsed.token}`;
-            }
-          } catch (e) {}
-        }
-      }
 
       const response = await fetch(endpoint, {
         method,
         headers,
+        credentials: "same-origin",
         body: body ? JSON.stringify(body) : null,
       });
 
       // Auto-logout on 401: token expired or invalid
       if (response.status === 401) {
-        if (typeof window !== "undefined") {
-          localStorage.removeItem("user");
-        }
+        void fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
         router.replace("/login");
         throw new Error("Sesi Anda telah berakhir. Silakan login kembali.");
       }
@@ -49,28 +37,30 @@ export function useApi() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [router]);
 
-  async function saveHistory(session_id: string) {
+  const saveHistory = useCallback(async (session_id: string) => {
     return request("/history/save", "POST", { session_id });
-  }
+  }, [request]);
 
-  async function getHistory(session_id?: string) {
+  const getHistory = useCallback(async (session_id?: string) => {
       if(session_id) return request(`/history/${session_id}`, "GET");
       return request("/history/all", "GET");
-  }
+  }, [request]);
 
-  async function deleteHistory(session_id: string) {
+  const deleteHistory = useCallback(async (session_id: string) => {
       return request(`/history/delete?id=${session_id}`, "DELETE");
-  }
+  }, [request]);
 
-  async function getAnalyticsSummary() {
-      return request("/analytics/summary", "GET");
-  }
+  const getAnalyticsSummary = useCallback(async (experienceLevel?: string) => {
+      const query = experienceLevel ? `?experience_level=${encodeURIComponent(experienceLevel)}` : "";
+      return request(`/analytics/summary${query}`, "GET");
+  }, [request]);
 
-  async function getAnalyticsTrend(limit: number = 10) {
-      return request(`/analytics/trend?limit=${limit}`, "GET");
-  }
+  const getAnalyticsTrend = useCallback(async (limit: number = 10, experienceLevel?: string) => {
+      const levelQuery = experienceLevel ? `&experience_level=${encodeURIComponent(experienceLevel)}` : "";
+      return request(`/analytics/trend?limit=${limit}${levelQuery}`, "GET");
+  }, [request]);
 
   return { 
       loading, 

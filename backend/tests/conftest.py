@@ -1,5 +1,4 @@
 import pytest
-import asyncio
 from typing import Generator
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
@@ -18,15 +17,7 @@ async_session = sessionmaker(
     engine, class_=AsyncSession, expire_on_commit=False
 )
 
-@pytest.fixture(scope="session")
-def event_loop():
-    """Create an instance of the default event loop for the session."""
-    policy = asyncio.get_event_loop_policy()
-    res = policy.new_event_loop()
-    yield res
-    res.close()
-
-@pytest.fixture(scope="function", autouse=True)
+@pytest.fixture(scope="function")
 async def init_test_db():
     """Initialize database tables for each test."""
     async with engine.begin() as conn:
@@ -36,7 +27,7 @@ async def init_test_db():
         await conn.run_sync(SQLModel.metadata.drop_all)
 
 @pytest.fixture(scope="function")
-async def db_session() -> Generator[AsyncSession, None, None]:
+async def db_session(init_test_db) -> Generator[AsyncSession, None, None]:
     """Provide database session fixture."""
     async with async_session() as session:
         yield session

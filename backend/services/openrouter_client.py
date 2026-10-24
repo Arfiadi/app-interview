@@ -56,7 +56,7 @@ def ask_openrouter(model: str, messages: list, temperature: float = 0.7):
         
         # Debugging: Cek respon jika error
         if response.status_code != 200:
-            logger.error(f"OpenRouter Error {response.status_code}: {response.text}")
+            logger.error("OpenRouter request failed with status %s", response.status_code)
             return None
 
         response.raise_for_status()

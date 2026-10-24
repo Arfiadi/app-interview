@@ -1,5 +1,5 @@
 import { useRouter } from "next/router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import { useApi } from "@/hooks/useApi";
 import Layout from "@/components/common/Layout";
@@ -9,8 +9,14 @@ import ResultQuestionCard from "@/components/results/ResultQuestionCard";
 
 interface ResultItem {
   question: string;
-  similarity_score: number;
+  score?: number;
+  similarity_score?: number;
   user_answer?: string;
+  rubric_scores?: Record<string, number>;
+  evidence?: string[];
+  strengths?: string[];
+  improvements?: string[];
+  rewritten_answer?: string;
   keywords?: {
     user_keywords?: string[];
     missing_keywords?: string[];
@@ -21,35 +27,46 @@ interface ResultItem {
 interface ResultData {
   overall_score: number;
   results: ResultItem[];
+  meta?: {
+    job_role?: string;
+    experience_level?: string;
+    industry?: string;
+  };
 }
 
 export default function ResultsPage() {
   const router = useRouter();
   const { saveHistory, getHistory } = useApi();
   const { session_id, result } = router.query;
-  const [data, setData] = useState<ResultData | null>(null);
+  const [historyData, setHistoryData] = useState<ResultData | null>(null);
   const [saved, setSaved] = useState(false);
+  const parsedResult = useMemo(() => {
+    if (typeof result !== "string") return null;
+    try {
+      return JSON.parse(result) as ResultData;
+    } catch (err) {
+      console.error("Gagal parse hasil:", err);
+      return null;
+    }
+  }, [result]);
+  const data = parsedResult || historyData;
 
   useEffect(() => {
-    if (result) {
-      try {
-        setData(JSON.parse(result as string));
-      } catch (err) {
-        console.error("Gagal parse hasil:", err);
-      }
-    } else if (session_id) {
+    if (!parsedResult && session_id) {
+      let active = true;
       getHistory(session_id as string)
         .then((historyItem) => {
-          if (historyItem && !historyItem.error) {
-            setData(historyItem);
+          if (active && historyItem && !historyItem.error) {
+            setHistoryData(historyItem);
             setSaved(true);
           }
         })
         .catch((err) => {
           console.error("Gagal fetch history detail:", err);
         });
+      return () => { active = false; };
     }
-  }, [result, session_id]);
+  }, [parsedResult, session_id, getHistory]);
 
   useEffect(() => {
     if (result && session_id && !saved) {
@@ -57,7 +74,7 @@ export default function ResultsPage() {
         .then(() => setSaved(true))
         .catch(() => console.warn("Gagal auto-save"));
     }
-  }, [result, session_id, saved]);
+  }, [result, session_id, saved, saveHistory]);
 
   if (!data) {
     return (
@@ -86,6 +103,11 @@ export default function ResultsPage() {
                       <p className="text-blue-100 opacity-90">
                         Analisis performa sesi wawancara Anda.
                       </p>
+                      {data.meta && (
+                        <p className="text-sm text-blue-100 mt-2">
+                          {data.meta.job_role} · {data.meta.experience_level} · {data.meta.industry}
+                        </p>
+                      )}
                   </div>
                   
                   <div className="flex items-center gap-3">

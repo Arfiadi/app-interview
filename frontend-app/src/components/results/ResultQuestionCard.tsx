@@ -3,8 +3,14 @@ import ReactMarkdown from "react-markdown";
 interface ResultQuestionCardProps {
   item: {
     question: string;
-    similarity_score: number;
+    score?: number;
+    similarity_score?: number;
     user_answer?: string;
+    rubric_scores?: Record<string, number>;
+    evidence?: string[];
+    strengths?: string[];
+    improvements?: string[];
+    rewritten_answer?: string;
     keywords?: {
       user_keywords?: string[];
       missing_keywords?: string[];
@@ -15,6 +21,7 @@ interface ResultQuestionCardProps {
 }
 
 export default function ResultQuestionCard({ item, index }: ResultQuestionCardProps) {
+  const score = item.score ?? item.similarity_score ?? 0;
   // Helper warna skor untuk memberikan indikasi visual cepat
   const getScoreColor = (score: number) => {
     if (score >= 80) return "text-green-700 bg-green-50 border-green-200";
@@ -22,7 +29,7 @@ export default function ResultQuestionCard({ item, index }: ResultQuestionCardPr
     return "text-amber-700 bg-amber-50 border-amber-200";
   };
 
-  const scoreStyle = getScoreColor(item.similarity_score);
+  const scoreStyle = getScoreColor(score);
 
   return (
     <div className="bg-white rounded-2xl shadow-card border border-gray-200 overflow-hidden transition-all hover:shadow-lg group">
@@ -33,10 +40,10 @@ export default function ResultQuestionCard({ item, index }: ResultQuestionCardPr
             <span className="text-xs font-bold text-primary bg-primary/5 px-3 py-1 rounded-full uppercase tracking-wide border border-primary/10">
                 Pertanyaan {index + 1}
             </span>
-            {/* Badge Skor Relevansi */}
+            {/* Skor latihan formatif */}
             <div className={`flex items-center gap-2 px-3 py-1 rounded-lg border ${scoreStyle}`}>
-                <span className="text-[10px] font-bold uppercase opacity-70">Relevansi</span>
-                <span className="text-sm font-extrabold">{item.similarity_score}%</span>
+                <span className="text-[10px] font-bold uppercase opacity-70">Skor latihan</span>
+                <span className="text-sm font-extrabold">{score}/100</span>
             </div>
         </div>
         <h3 className="text-lg md:text-xl font-medium text-primary leading-relaxed">
@@ -55,12 +62,41 @@ export default function ResultQuestionCard({ item, index }: ResultQuestionCardPr
               Jawaban Anda
             </label>
             <div className="bg-gray-50 p-5 rounded-xl border border-gray-200 text-text-main text-sm md:text-base leading-relaxed italic whitespace-pre-wrap min-h-[100px]">
-              "{item.user_answer || "Tidak ada jawaban"}"
+              &ldquo;{item.user_answer || "Tidak ada jawaban"}&rdquo;
             </div>
           </div>
 
-          {/* Analisis Keywords (Pills) */}
+          {/* Rubrik serta bukti dari jawaban kandidat */}
           <div className="mt-auto pt-4 border-t border-gray-50 space-y-4">
+             {item.rubric_scores && (
+               <div>
+                 <span className="flex items-center gap-1.5 text-[11px] font-bold text-primary uppercase mb-2">
+                   Penilaian per kriteria (1–4)
+                 </span>
+                 <div className="space-y-2">
+                   {Object.entries({
+                     relevance: "Relevansi",
+                     ownership: "Kontribusi pribadi",
+                     evidence: "Bukti dan hasil",
+                     reasoning: "Penalaran sesuai level",
+                   }).map(([key, label]) => (
+                     <div key={key} className="flex justify-between gap-3 text-sm text-text-sub">
+                       <span>{label}</span><strong className="text-primary">{item.rubric_scores?.[key] ?? "—"}/4</strong>
+                     </div>
+                   ))}
+                 </div>
+               </div>
+             )}
+             {item.evidence && item.evidence.length > 0 && (
+               <div>
+                 <span className="text-[11px] font-bold text-text-muted uppercase">Bukti yang ditemukan</span>
+                 <ul className="mt-2 space-y-2">
+                   {item.evidence.map((quote, i) => <li key={i} className="text-sm text-text-sub border-l-2 border-secondary pl-3">“{quote}”</li>)}
+                 </ul>
+               </div>
+             )}
+             {!item.rubric_scores && (
+             <>
              {/* Poin Tercover */}
              <div>
                 <span className="flex items-center gap-1.5 text-[11px] font-bold text-green-700 uppercase mb-2">
@@ -90,6 +126,8 @@ export default function ResultQuestionCard({ item, index }: ResultQuestionCardPr
                     ) : <span className="text-xs text-green-600 font-medium">Semua poin tercakup! 🎉</span>}
                 </div>
              </div>
+             </>
+             )}
           </div>
         </div>
 

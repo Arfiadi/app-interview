@@ -78,6 +78,12 @@ export default function InterviewPage() {
 
             <div className="lg:col-span-8 order-2 animate-fade-in animation-delay-100">
               <div className="bg-white p-1 rounded-2xl shadow-card border border-gray-200 relative group transition-all focus-within:ring-2 focus-within:ring-primary/10 focus-within:border-primary/30">
+
+                {errorMsg && (
+                  <div role="alert" className="mx-4 mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                    {errorMsg} Jawaban tetap ada di formulir; coba kirim kembali.
+                  </div>
+                )}
                 
                 <div className="px-6 pt-4 pb-3 flex justify-between items-center border-b border-gray-50 bg-gray-50/30 rounded-t-xl">
                   <div className="flex items-center gap-2">

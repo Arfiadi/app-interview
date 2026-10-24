@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlmodel import select, func, col
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from backend.core.database import get_session
 from backend.core.deps import get_current_user
 from backend.models.db_models import UserDB, SessionDB, EvaluationDB
@@ -10,6 +10,7 @@ router = APIRouter()
 
 @router.get("/summary")
 async def get_analytics_summary(
+    experience_level: Optional[str] = Query(default=None, max_length=60),
     current_user: UserDB = Depends(get_current_user),
     db=Depends(get_session)
 ):
@@ -17,16 +18,20 @@ async def get_analytics_summary(
     Get overall analytics summary for the logged-in user.
     """
     # 1. Query general stats: total, avg, max
+    session_filters = [
+        SessionDB.user_id == current_user.id,
+        SessionDB.status == "completed",
+    ]
+    if experience_level:
+        session_filters.append(SessionDB.experience_level == experience_level)
+
     stmt_general = select(
         func.count(SessionDB.id),
         func.avg(EvaluationDB.overall_score),
         func.max(EvaluationDB.overall_score)
     ).outerjoin(
         EvaluationDB, SessionDB.id == EvaluationDB.session_id
-    ).where(
-        SessionDB.user_id == current_user.id,
-        SessionDB.status == "completed"
-    )
+    ).where(*session_filters)
     res_gen_raw = await db.execute(stmt_general)
     res_gen = res_gen_raw.first()
     
@@ -38,10 +43,7 @@ async def get_analytics_summary(
     stmt_role = select(
         SessionDB.job_role,
         func.count(SessionDB.id)
-    ).where(
-        SessionDB.user_id == current_user.id,
-        SessionDB.status == "completed"
-    ).group_by(
+    ).where(*session_filters).group_by(
         SessionDB.job_role
     ).order_by(
         func.count(SessionDB.id).desc()
@@ -54,10 +56,7 @@ async def get_analytics_summary(
     stmt_industry = select(
         SessionDB.industry,
         func.count(SessionDB.id)
-    ).where(
-        SessionDB.user_id == current_user.id,
-        SessionDB.status == "completed"
-    ).group_by(
+    ).where(*session_filters).group_by(
         SessionDB.industry
     ).order_by(
         func.count(SessionDB.id).desc()
@@ -78,6 +77,7 @@ async def get_analytics_summary(
 @router.get("/trend")
 async def get_analytics_trend(
     limit: int = Query(default=10, ge=1, le=50),
+    experience_level: Optional[str] = Query(default=None, max_length=60),
     current_user: UserDB = Depends(get_current_user),
     db=Depends(get_session)
 ):
@@ -87,13 +87,15 @@ async def get_analytics_trend(
     stmt = select(
         SessionDB.id,
         SessionDB.job_role,
+        SessionDB.experience_level,
         SessionDB.completed_at,
         EvaluationDB.overall_score
     ).join(
         EvaluationDB, SessionDB.id == EvaluationDB.session_id
     ).where(
         SessionDB.user_id == current_user.id,
-        SessionDB.status == "completed"
+        SessionDB.status == "completed",
+        *([SessionDB.experience_level == experience_level] if experience_level else []),
     ).order_by(
         SessionDB.completed_at.desc()
     ).limit(limit)
@@ -107,8 +109,9 @@ async def get_analytics_trend(
         trend_data.append({
             "session_id": str(row[0]),
             "job_role": row[1],
-            "date": row[2].strftime("%Y-%m-%d") if row[2] else "",
-            "score": round(row[3], 1)
+            "experience_level": row[2],
+            "date": row[3].strftime("%Y-%m-%d") if row[3] else "",
+            "score": round(row[4], 1)
         })
         
     return trend_data

@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
+import { backendUrl, requireAuth } from '@/lib/serverApi';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
@@ -9,13 +10,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!id) {
     return res.status(400).json({ message: 'Missing session ID' });
   }
+  const headers = requireAuth(req, res);
+  if (!headers) return;
+  const url = backendUrl(`/history/${encodeURIComponent(String(id))}`);
+  if (!url) return res.status(500).json({ message: 'Backend belum dikonfigurasi.' });
 
   try {
-    const headers: Record<string, string> = {};
-    if (req.headers.authorization) {
-      headers['Authorization'] = req.headers.authorization;
-    }
-    const pythonResponse = await fetch(`${process.env.PYTHON_API_URL}/history/${id}`, {
+    const pythonResponse = await fetch(url, {
       headers
     });
     const data = await pythonResponse.json();

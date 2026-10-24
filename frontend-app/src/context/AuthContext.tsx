@@ -3,7 +3,8 @@ import { useRouter } from "next/router";
 
 export interface User {
   username: string;
-  token: string;
+  id?: string;
+  email?: string;
 }
 
 interface AuthContextType {
@@ -21,15 +22,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
-    const storedUser = localStorage.getItem("user");
-    if (storedUser) {
-      try {
-          setUser(JSON.parse(storedUser));
-      } catch (e) {
-          localStorage.removeItem("user");
-      }
-    }
-    setLoading(false);
+    let active = true;
+    fetch("/api/auth/me", { credentials: "same-origin" })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return res.json();
+      })
+      .then((userData) => {
+        if (active && userData?.username) setUser(userData);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
   }, []);
 
   const login = async (username: string, password: string) => {
@@ -42,13 +48,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.message);
     
-    const userData: User = { username, token: data.access_token };
-    localStorage.setItem("user", JSON.stringify(userData));
+    const userData: User = { username: data.username || username };
     setUser(userData);
   };
 
   const logout = () => {
-    localStorage.removeItem("user");
+    void fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
     setUser(null);
     router.push("/login");
   };

@@ -15,7 +15,7 @@ export default function ScoreSummary({ score }: ScoreSummaryProps) {
   return (
     <div className="bg-white rounded-2xl shadow-card p-8 text-center border border-gray-100 mb-8 animate-fade-in">
       <h2 className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-2">
-        Skor Keseluruhan
+        Skor Latihan
       </h2>
       
       <div className="flex items-baseline justify-center gap-2 mb-4">
@@ -37,6 +37,9 @@ export default function ScoreSummary({ score }: ScoreSummaryProps) {
           style={{ width: `${score}%` }}
         ></div>
       </div>
+      <p className="text-xs text-gray-500 mt-4">
+        Skor ini adalah umpan balik latihan berbantuan AI, bukan penilaian objektif atau prediksi hasil rekrutmen.
+      </p>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import { useApi } from "@/hooks/useApi"; 
@@ -11,7 +11,7 @@ export default function HistoryPage() {
   const { getHistory, deleteHistory, loading, error } = useApi();
   const [historyList, setHistoryList] = useState<any[]>([]);
 
-  const refreshHistory = async () => {
+  const refreshHistory = useCallback(async () => {
       try {
         const data = await getHistory(); 
         const sorted = Array.isArray(data) ? data.reverse() : [];
@@ -19,11 +19,21 @@ export default function HistoryPage() {
       } catch (err) { 
         console.error("Gagal load history:", err);
       }
-  };
+  }, [getHistory]);
 
   useEffect(() => {
-    refreshHistory();
-  }, []);
+    let active = true;
+    const loadHistory = async () => {
+      try {
+        const data = await getHistory();
+        if (active) setHistoryList(Array.isArray(data) ? data.reverse() : []);
+      } catch (err) {
+        console.error("Gagal load history:", err);
+      }
+    };
+    void loadHistory();
+    return () => { active = false; };
+  }, [getHistory]);
 
   const handleDelete = async (sessionId: string) => {
       if(!confirm("Apakah Anda yakin ingin menghapus riwayat ini?")) return;

@@ -21,6 +21,13 @@ export default function PreInterview() {
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [showBriefingModal, setShowBriefingModal] = useState(false);
   const [matchedHistoryCount, setMatchedHistoryCount] = useState(0);
+  const levelGuidance: Record<string, string> = {
+    "Internship": "Fokus pada dasar, proyek atau tugas, dan kemampuan belajar.",
+    "Junior (1-2 tahun)": "Fokus pada fundamental, kontribusi pribadi, dan eksekusi tugas.",
+    "Mid-Level (3-5 tahun)": "Fokus pada kemandirian, prioritas, trade-off, dan dampak kerja.",
+    "Senior (5+ tahun)": "Fokus pada keputusan kompleks, pengaruh lintas tim, dan mentoring.",
+    "Managerial": "Fokus pada strategi, pengembangan tim, dan dampak organisasi.",
+  };
 
   const handlePreCheck = async () => {
     if (!job || !level || !industry) {
@@ -105,6 +112,7 @@ export default function PreInterview() {
                   options={["3", "4", "5 (Default)", "7", "10"]}
                 />
               </div>
+              {level && <p className="text-xs text-text-sub -mt-2">{levelGuidance[level]}</p>}
 
               <Input 
                 label="Industri"
@@ -173,8 +181,12 @@ export default function PreInterview() {
             <ul className="list-disc list-inside bg-gray-50 p-4 rounded-lg text-sm space-y-1">
               <li><strong>Role:</strong> {job}</li>
               <li><strong>Level:</strong> {level}</li>
+              <li><strong>Industri:</strong> {industry}</li>
               <li><strong>Total Pertanyaan:</strong> {numQuestions.replace(" (Default)", "")} Soal</li>
             </ul>
+            <p className="text-xs text-text-sub">
+              Jawaban Anda akan diproses oleh layanan AI untuk membuat feedback. Skor bersifat latihan dan bukan prediksi hasil rekrutmen.
+            </p>
           </div>
         </Modal>
 

@@ -7,12 +7,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.services.user_service import create_user, get_user_by_username, update_user_password
 from backend.core.security import verify_password, create_access_token
 from backend.core.database import get_session
+from backend.core.deps import get_current_user
+from backend.models.db_models import UserDB
 from backend.models.user import User, UserCreate, Token
 
 router = APIRouter()
 
 # Token URL ini hanya string referensi, tidak memicu import
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token")
+
+
+@router.get("/me")
+async def get_me(current_user: UserDB = Depends(get_current_user)):
+    return {
+        "id": str(current_user.id),
+        "username": current_user.username,
+        "email": current_user.email,
+    }
 
 @router.post("/register", response_model=User)
 async def register(user: UserCreate, db: AsyncSession = Depends(get_session)):
@@ -42,6 +53,13 @@ async def login_for_access_token(
     Endpoint Login (OAuth2 Standard).
     Menerima username & password, mengembalikan JWT Token.
     """
+    if len(form_data.password.encode("utf-8")) > 72:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Username atau password salah",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     user = await get_user_by_username(db, form_data.username)
     if not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(

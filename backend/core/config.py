@@ -8,7 +8,7 @@ class Settings:
     VERSION: str = "1.0.0"
     
     # Security Config
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "super-secret-key-change-in-production-12345")
+    SECRET_KEY: str = os.getenv("SECRET_KEY", "")
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours
     
@@ -24,12 +24,12 @@ class Settings:
         "postgresql+asyncpg://interview_user:interview_password@localhost:5432/interview_db"
     )
     
-    # Redis Config
-    REDIS_URL: str = os.getenv("REDIS_URL", "redis://localhost:6379/0")
-    
     # Paths (Direktori Absolut agar aman dijalankan dari mana saja)
     BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     DATA_DIR = os.path.join(BASE_DIR, "data")
     TEMPLATE_DIR = os.path.join(DATA_DIR, "prompt_templates")
 
 settings = Settings()
+
+if not settings.SECRET_KEY:
+    raise RuntimeError("SECRET_KEY must be configured before starting the backend")

@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
+import { backendUrl, requireAuth } from '@/lib/serverApi';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'DELETE') {
@@ -7,16 +8,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const { id } = req.query;
   if (!id) return res.status(400).json({ message: 'Missing session ID' });
+  const headers = requireAuth(req, res);
+  if (!headers) return;
+  const url = backendUrl(`/history/delete/${encodeURIComponent(String(id))}`);
+  if (!url) return res.status(500).json({ message: 'Backend belum dikonfigurasi.' });
 
   try {
-    const backendUrl = `${process.env.PYTHON_API_URL}/history/delete/${id}`;
-    
-    const headers: Record<string, string> = {};
-    if (req.headers.authorization) {
-      headers['Authorization'] = req.headers.authorization;
-    }
-
-    const pythonResponse = await fetch(backendUrl, {
+    const pythonResponse = await fetch(url, {
       method: 'DELETE',
       headers
     });
@@ -28,7 +26,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     res.status(200).json({ status: 'ok' });
   } catch (error: any) {
-    console.error("Delete Proxy Error:", error);
+    console.error("Delete proxy failed", error);
     res.status(500).json({ message: "Failed to connect to backend service" });
   }
 }

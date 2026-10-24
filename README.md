@@ -7,10 +7,9 @@
 # 🎙️ AI Interview Coach
 **Elevate your career with AI-driven interview simulations.**
 
-[![Next.js 14](https://img.shields.io/badge/Next.js-14-000000?style=for-the-badge&logo=next.js)](https://nextjs.org/)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&logo=next.js)](https://nextjs.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-009688?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?style=for-the-badge&logo=postgresql)](https://www.postgresql.org/)
-[![Redis](https://img.shields.io/badge/Redis-Cache-DC382D?style=for-the-badge&logo=redis)](https://redis.io/)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker)](https://www.docker.com/)
 
 [**Live Application**](https://app-interview-xi.vercel.app/) • [**Backend API (Swagger)**](https://interview-backend-737275753890.asia-southeast1.run.app/docs) • [**Report a Bug**](https://github.com/Arfiadi/app-interview/issues)
@@ -21,7 +20,7 @@
 
 ## 🌟 Executive Summary
 
-**AI Interview Coach** is a state-of-the-art practice platform designed to simulate high-stakes professional interviews. By leveraging advanced Large Language Models (LLMs) via OpenRouter, it provides dynamic, role-specific questions and instantaneous, human-like qualitative feedback—empowering candidates to land their dream jobs.
+**AI Interview Coach** membantu kandidat berlatih wawancara melalui pertanyaan yang disesuaikan dengan role, industri, dan level pengalaman. Feedback berbantuan AI bersifat formatif untuk membantu latihan; skor bukan penilaian objektif atau prediksi hasil rekrutmen.
 
 ---
 
@@ -30,26 +29,25 @@
 | Feature | Description |
 | :--- | :--- |
 | 🎯 **Dynamic Tailoring** | Auto-generates nuanced questions based on your specific **Job Role**, **Industry**, and **Experience Level**. |
-| 🧠 **Semantic NLP Scoring** | Answers are evaluated for conceptual accuracy (0-100) using AI, moving beyond simple keyword matching. |
-| 💡 **STAR-Method Coaching** | Receive actionable, structured feedback. The AI rewrites your answers into compelling, professional narratives. |
-| 📊 **Advanced Analytics** | Visualize your growth through an interactive dashboard mapping your score trends and career focus areas. |
-| 🖨️ **Exportable Portfolios** | Generate clean, print-ready PDF reports of your interview performance for personal archiving or mentoring. |
+| 🧠 **Rubric per Level** | Jawaban diberi feedback pada relevansi, kontribusi pribadi, bukti, dan penalaran dengan ekspektasi yang disesuaikan untuk Internship hingga Managerial. |
+| 💡 **Coaching Terstruktur** | Lihat bukti dari jawaban, kekuatan, area perbaikan, dan contoh pengembangan jawaban. |
+| 📊 **Progres per Level** | Dashboard menampilkan tren dan ringkasan untuk level yang dipilih agar sesi dengan ekspektasi berbeda tidak tercampur. |
+| 🖨️ **Cetak Laporan** | Gunakan dialog print browser untuk menyimpan laporan sesi sebagai PDF. |
 
 ---
 
 ## 🏗️ System Architecture
 
-Our platform utilizes a highly scalable, asynchronous microservices architecture to ensure real-time AI processing without latency bottlenecks.
+Arsitektur aplikasi memisahkan UI, API, penyimpanan, dan penyedia AI. Evaluasi saat ini berjalan pada request API dengan batas konkurensi; antrean kerja dapat ditambahkan jika pengukuran latensi dan beban membutuhkannya.
 
 ```mermaid
 graph LR
-    User([Candidate]) <--> |REST API| UI[Next.js Frontend\nHosted on Vercel]
-    UI <--> |Async HTTP| API[FastAPI Backend\nGoogle Cloud Run]
+    User([Candidate]) <--> UI[Next.js UI and BFF]
+    UI <--> |Server-to-server API| API[FastAPI Backend]
     
-    API --> |Session Cache| Redis[(Upstash Redis)]
-    API --> |Persistent Storage| DB[(Neon PostgreSQL)]
+    API --> |Source of truth| DB[(PostgreSQL)]
     
-    API <--> |LLM Prompts| AI[OpenRouter API\nGPT / DeepSeek]
+    API <--> |Questions and formative feedback| AI[OpenRouter API]
 ```
 
 ---
@@ -73,7 +71,8 @@ Before running the application, create a `.env` file in the repository root:
 | `LLM_MODEL` | OpenRouter model ID (e.g. `openai/gpt-4o-mini`) | ✅ |
 | `SECRET_KEY` | JWT signing secret | ✅ |
 | `DATABASE_URL` | PostgreSQL connection string (auto-set in Docker) | Auto |
-| `REDIS_URL` | Redis connection string (auto-set in Docker) | Auto |
+
+The backend exits at startup when `SECRET_KEY` is missing. Keep `.env` and provider credentials out of source control and never expose them with a `NEXT_PUBLIC_` prefix.
 
 ---
 
@@ -83,7 +82,7 @@ Get the environment up and running on your local machine in under 2 minutes.
 
 ### 1. Ignition (Via Docker) - Recommended
 
-Boot up the entire stack—Frontend, Backend, Database, and Cache—with a single command:
+Boot up the application stack—Frontend, Backend, and Database—with a single command:
 
 **Windows:**
 ```batch
@@ -116,7 +115,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ```
-*(Ensure PostgreSQL and Redis are running locally and add `DATABASE_URL` / `REDIS_URL` to `.env`)*
+*(Ensure PostgreSQL is running locally and configure `DATABASE_URL` in `.env`.)*
 </details>
 
 <details>
@@ -151,7 +150,8 @@ npm run dev
 |---|---|---|
 | `GET` | `/history/all` | Get all past sessions |
 | `GET` | `/history/{session_id}` | Get single session detail |
-| `DELETE` | `/history/delete` | Delete a session |
+| `DELETE` | `/history/delete/{session_id}` | Delete a session |
+| `GET` | `/auth/me` | Return the authenticated user profile |
 | `GET` | `/analytics/summary` | Overall stats (total sessions, avg/best score, top role) |
 | `GET` | `/analytics/trend?limit=10` | Score trend over last N sessions |
 
@@ -186,7 +186,7 @@ app-interview/
 
 ## 🧪 Testing
 
-The backend includes a comprehensive, asynchronous Pytest test suite with an in-memory SQLite database.
+Backend tests use asynchronous Pytest and an in-memory SQLite database. Keep the suite aligned with the rubric evaluation and cookie-backed frontend session flow as those contracts evolve.
 
 ```bash
 cd backend
@@ -196,6 +196,13 @@ pytest -c pytest.ini
 ---
 
 ## 📝 Changelog
+
+### v0.3.0 (Unreleased)
+- 🎚️ Added level-aware formative rubric scoring for Internship through Managerial.
+- 🔐 Moved browser authentication to HttpOnly cookies through the Next.js API layer.
+- 💾 Made PostgreSQL authoritative for interview answers and added retry-safe evaluation results.
+- 🛡️ Added server-side request bounds and required `SECRET_KEY` at backend startup.
+- 🧹 Removed Redis from the active stack until background processing is justified by measured load.
 
 ### v0.2.0
 - ♻️ Refactored scoring to use OpenRouter API (removed PyTorch / sentence-transformers — saves ~1.5 GB)

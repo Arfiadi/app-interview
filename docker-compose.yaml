@@ -14,16 +14,11 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     restart: unless-stopped
-
-  # --- Service Redis ---
-  redis:
-    image: redis:7-alpine
-    container_name: interview_redis
-    ports:
-      - "6379:6379"
-    volumes:
-      - redisdata:/data
-    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U interview_user -d interview_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   # --- Service Backend ---
   backend:
@@ -40,10 +35,9 @@ services:
       - LLM_MODEL=${LLM_MODEL}
       - SECRET_KEY=${SECRET_KEY}
       - DATABASE_URL=postgresql+asyncpg://interview_user:interview_password@postgres:5432/interview_db
-      - REDIS_URL=redis://redis:6379/0
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
 
   # --- Service Frontend ---
@@ -63,4 +57,3 @@ services:
 
 volumes:
   pgdata:
-  redisdata:

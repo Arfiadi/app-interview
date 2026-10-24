@@ -4,10 +4,7 @@ from httpx import AsyncClient
 
 @pytest.mark.asyncio
 @patch("backend.api.interview.generate_questions")
-@patch("backend.api.interview.generate_ideal_answer")
-async def test_generate_interview_success(
-    mock_ideal_answer, mock_questions, client: AsyncClient
-):
+async def test_generate_interview_success(mock_questions, client: AsyncClient):
     # Register and login first to get JWT token
     await client.post(
         "/auth/register",
@@ -22,7 +19,6 @@ async def test_generate_interview_success(
 
     # Setup mock returns
     mock_questions.return_value = ["Question 1?", "Question 2?"]
-    mock_ideal_answer.return_value = "Ideal answer text."
 
     # Call generate endpoint
     response = await client.post(

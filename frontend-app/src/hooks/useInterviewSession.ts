@@ -7,20 +7,8 @@ export interface Question {
   category?: string;
 }
 
-function getAuthHeaders(): Record<string, string> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (typeof window !== "undefined") {
-    const storedUser = localStorage.getItem("user");
-    if (storedUser) {
-      try {
-        const parsed = JSON.parse(storedUser);
-        if (parsed.token) {
-          headers["Authorization"] = `Bearer ${parsed.token}`;
-        }
-      } catch (e) {}
-    }
-  }
-  return headers;
+function getRequestHeaders(): Record<string, string> {
+  return { "Content-Type": "application/json" };
 }
 
 export function useInterviewSession() {
@@ -64,7 +52,7 @@ export function useInterviewSession() {
         if (n) {
            const cleanN = n.toString().replace(/\D/g, ''); 
            const parsed = parseInt(cleanN);
-           if (!isNaN(parsed) && parsed >= 1 && parsed <= 15) {
+           if (!isNaN(parsed) && parsed >= 1 && parsed <= 10) {
                numQ = parsed;
            }
         }
@@ -78,7 +66,8 @@ export function useInterviewSession() {
         
         const res = await fetch("/api/interview/generate", {
             method: "POST",
-            headers: getAuthHeaders(),
+            headers: getRequestHeaders(),
+            credentials: "same-origin",
             body: JSON.stringify(payload)
         });
 
@@ -99,7 +88,7 @@ export function useInterviewSession() {
 
     if (status === 'idle') initSession();
     
-  }, [router.isReady, jobQuery, levelQuery, industryQuery, n]);
+  }, [router.isReady, jobQuery, levelQuery, industryQuery, n, status]);
 
   // 2. TIMER
   useEffect(() => {
@@ -143,47 +132,50 @@ export function useInterviewSession() {
 
   // 4. SUBMIT
   const submitAnswer = async () => {
-      if (!sessionId) return;
+      if (!sessionId || !answer.trim()) return;
       setIsSubmitting(true);
       if (isRecording) toggleVoice();
 
       try {
-          await fetch("/api/scoring/submit", {
+          setErrorMsg("");
+          const response = await fetch("/api/scoring/submit", {
               method: "POST",
-              headers: getAuthHeaders(),
+              headers: getRequestHeaders(),
+              credentials: "same-origin",
               body: JSON.stringify({
                   session_id: sessionId,
                   question_index: currentIndex,
-                  answer: answer || "Tidak ada jawaban"
+                  answer
               })
           });
+          if (!response.ok) {
+            const data = await response.json().catch(() => ({}));
+            throw new Error(data.message || data.detail || "Jawaban gagal disimpan.");
+          }
 
-          setAnswer("");
           if (currentIndex + 1 < questions.length) {
+              setAnswer("");
               setCurrentIndex(p => p + 1);
           } else {
               await finishSession();
           }
-      } catch (e) {
-          alert("Gagal kirim jawaban");
+      } catch (e: any) {
+          setErrorMsg(e.message || "Gagal menyimpan jawaban. Jawaban Anda tetap tersedia untuk dicoba lagi.");
       } finally {
           setIsSubmitting(false);
       }
   };
 
   const finishSession = async () => {
-      try {
-        const res = await fetch("/api/scoring/evaluate", {
+      const res = await fetch("/api/scoring/evaluate", {
             method: "POST",
-            headers: getAuthHeaders(),
+            headers: getRequestHeaders(),
+            credentials: "same-origin",
             body: JSON.stringify({ session_id: sessionId })
         });
-        await res.json();
-        
-        router.push(`/results?session_id=${sessionId}`);
-      } catch(e) {
-          router.push(`/results?session_id=${sessionId}`);
-      }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || data.detail || "Evaluasi gagal.");
+      router.push(`/results?session_id=${sessionId}`);
   };
 
   return {

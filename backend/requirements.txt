@@ -4,7 +4,6 @@ python-dotenv==1.2.1
 pydantic==2.12.4
 sqlmodel
 asyncpg
-redis
 passlib[bcrypt]
 python-jose[cryptography]
 python-multipart

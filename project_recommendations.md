@@ -25,6 +25,7 @@ Skor adalah feedback latihan, bukan prediksi atau keputusan perekrutan.
 - [x] Briefing menyebut OpenRouter sebagai provider eksternal dan meminta persetujuan sebelum sesi. Pengguna dapat menghapus satu sesi atau seluruh sesi, termasuk yang belum selesai.
 - [x] `/health` memeriksa liveness; `/health/ready` memeriksa koneksi database; Compose menunggu backend siap sebelum frontend.
 - [x] Runbook operasi tersedia di `docs/production-operations.md`. Backup/restore PostgreSQL 16 berhasil diuji pada database disposable.
+- [x] Arsitektur sistem terdokumentasi di `docs/architecture.md`, mencakup batas komponen, alur request, status sesi, penyimpanan, kegagalan, observability, dan batasan operasional saat ini.
 - [x] Verifikasi lokal terakhir: backend 35 lulus/1 dilewati, tes PostgreSQL terpisah lulus, frontend 4 lulus, lint/build dan konfigurasi Compose lulus.
 
 ### Rencana pengerjaan berikutnya

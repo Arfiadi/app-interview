@@ -52,7 +52,9 @@ graph LR
     Migration[One-shot Alembic job] --> DB
 ```
 
-See [the system architecture](docs/architecture.md) for request flows, data lifecycle, failure handling, and current operational constraints.
+See [the system architecture](docs/architecture.md) for request flows, data lifecycle, failure handling, and current operational constraints. The rubric is formative and has not yet been validated with human reviewers; see the [calibration protocol](docs/rubric-calibration.md) before describing it as calibrated.
+
+Operators should follow the [production runbook](docs/production-operations.md) for deployment, migration, backup, and rollback procedures.
 
 ---
 
